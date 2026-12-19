@@ -39,10 +39,17 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.8"
+APP_VERSION = "0.3.9"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.9",
+        "date": "2026-12-19",
+        "items": [
+            "修复切换筛选标签时因纵向滚动条出现/消失导致右侧整体水平偏移 5px 的抖动问题（实现 0.00px 零位移切换）",
+        ],
+    },
     {
         "version": "0.3.8",
         "date": "2026-12-19",

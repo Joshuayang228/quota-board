@@ -741,6 +741,13 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.9",
+                "date": "2026-12-19",
+                "items": [
+                    "修复切换筛选标签时因纵向滚动条出现/消失导致右侧整体水平偏移 5px 的抖动问题（将滚动条槽位固定到根元素 html，并锁定筛选标签粗体宽度，实现 0.00px 零位移切换）"
+                ]
+            },
+            {
                 "version": "0.3.8",
                 "date": "2026-12-19",
                 "items": [
