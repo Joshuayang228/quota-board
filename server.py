@@ -39,10 +39,18 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.12"
+APP_VERSION = "0.3.13"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.13",
+        "date": "2026-12-20",
+        "items": [
+            "按 mrcap-ui 规范重构「设置」弹窗：外观改用单行分段控件、下划线双页签、说明默认折叠并移除通知开关",
+            "修复 Antigravity 账号从 Free 升级为付费订阅后仍显示 Free 的问题",
+        ],
+    },
     {
         "version": "0.3.12",
         "date": "2026-12-19",

@@ -638,7 +638,7 @@
       100% { transform: translateX(380%); }
     }
 
-    /* 设置弹窗内分组与控件 */
+    /* 设置弹窗内分组与控件（对齐 mrcap-ui SegmentedControl & 下划线 TabStrip） */
     .settings-section + .settings-section {
       margin-top: 18px;
       padding-top: 16px;
@@ -647,109 +647,91 @@
 
     .settings-heading {
       font-size: var(--type-caption);
-      font-weight: 600;
+      font-weight: 500;
       color: var(--text-muted);
-      margin: 0 0 10px;
+      margin: 0 0 8px;
     }
 
     .theme-segment {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      gap: 2px;
+      padding: 3px;
+      border-radius: var(--radius-control);
+      background: var(--bg-secondary);
     }
 
     .theme-opt {
       appearance: none;
-      border: 1px solid var(--border-color);
-      background: var(--input-bg);
+      height: 30px;
+      border: 1px solid transparent;
+      background: transparent;
       color: var(--text-secondary);
       font-family: inherit;
       font-size: var(--type-control);
       font-weight: 500;
-      padding: 7px 6px;
-      border-radius: var(--radius-control);
+      padding: 0 6px;
+      border-radius: calc(var(--radius-control) - 2px);
       cursor: pointer;
-      transition: background var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+      transition: background var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
     }
-    .theme-opt:hover { background: var(--hover-overlay); color: var(--text-primary); }
+    .theme-opt:hover { color: var(--text-primary); }
     .theme-opt[data-active="true"] {
-      background: var(--accent-subtle);
-      color: var(--accent-fg);
-      border-color: var(--accent);
+      background: var(--card-bg);
+      color: var(--text-primary);
       font-weight: 600;
+      box-shadow: 0 1px 2px color-mix(in srgb, var(--text-primary) 7%, transparent);
     }
 
-    .setting-row {
+    .settings-disclosure {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .settings-disclosure summary {
+      list-style: none;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-    }
-
-    .setting-row-title {
-      font-size: var(--type-body);
+      gap: 8px;
+      cursor: pointer;
+      font-size: var(--type-control);
       font-weight: 500;
-      color: var(--text-primary);
+      color: var(--text-secondary);
+      padding: 2px 0;
+      user-select: none;
+    }
+    .settings-disclosure summary::-webkit-details-marker { display: none; }
+    .settings-disclosure summary:hover { color: var(--text-primary); }
+
+    .disclosure-chevron {
+      width: 14px;
+      height: 14px;
+      color: var(--text-muted);
+      transition: transform var(--motion-fast) var(--motion-ease);
+      flex-shrink: 0;
+    }
+    .settings-disclosure[open] .disclosure-chevron {
+      transform: rotate(180deg);
     }
 
-    .setting-row-desc {
+    .disclosure-body {
+      margin-top: 10px;
       font-size: var(--type-caption);
       color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .switch-btn {
-      position: relative;
-      width: 40px;
-      height: 22px;
-      border-radius: var(--radius-full);
-      border: 1px solid var(--border-color);
-      background: var(--bg-secondary);
-      cursor: pointer;
-      flex-shrink: 0;
-      padding: 0;
-      transition: background var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
-    }
-    .switch-btn::after {
-      content: "";
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 16px;
-      height: 16px;
-      border-radius: var(--radius-full);
-      background: var(--card-bg);
-      transition: transform var(--motion-fast) var(--motion-ease);
-    }
-    .switch-btn[aria-checked="true"] {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-    .switch-btn[aria-checked="true"]::after {
-      transform: translateX(18px);
-    }
-
-    .guide-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      font-size: var(--type-caption);
-      color: var(--text-secondary);
       line-height: 1.55;
     }
-
-    .guide-list strong { color: var(--text-primary); font-weight: 600; }
 
     .cmd-chip {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-top: 6px;
-      padding: 6px 10px;
+      margin-top: 8px;
+      padding: 6px 8px 6px 10px;
       border-radius: var(--radius-sm);
       background: var(--bg-primary);
-      border: 1px solid var(--border-subtle);
       font-family: var(--font-mono);
       font-size: var(--type-meta);
       color: var(--text-primary);
@@ -766,32 +748,34 @@
       max-width: 440px;
     }
 
-    /* 设置弹窗内双页签与关于页 */
+    /* 设置弹窗内下划线双页签 */
     .modal-tabs {
-      display: inline-flex;
+      display: flex;
       align-items: center;
-      gap: 4px;
-      margin-bottom: 16px;
+      gap: 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 18px;
     }
 
     .modal-tab-btn {
       appearance: none;
-      height: 30px;
-      padding: 0 12px;
-      border-radius: var(--radius-control);
-      border: 1px solid transparent;
+      height: 34px;
+      padding: 0 2px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
       background: transparent;
-      color: var(--text-secondary);
+      color: var(--text-muted);
       font-family: inherit;
-      font-size: var(--type-caption);
+      font-size: var(--type-control);
       font-weight: 500;
       cursor: pointer;
+      transition: color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
     }
-    .modal-tab-btn:hover { background: var(--hover-overlay); color: var(--text-primary); }
+    .modal-tab-btn:hover { color: var(--text-primary); }
     .modal-tab-btn[aria-selected="true"] {
-      background: var(--bg-secondary);
       color: var(--text-primary);
-      border-color: var(--border-subtle);
+      border-bottom-color: var(--accent-fg);
       font-weight: 600;
     }
 
@@ -1426,8 +1410,8 @@
 
   <!-- 设置弹窗（常规 / 关于） -->
   <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true">
-    <div class="modal-shell" style="max-width:500px">
-      <div class="modal-header" style="margin-bottom:12px">
+    <div class="modal-shell" style="max-width:420px">
+      <div class="modal-header" style="margin-bottom:8px">
         <h2 class="modal-title">设置</h2>
         <button class="action-btn variant-plain size-sm" type="button" onclick="closeModal('settingsModal')">关闭</button>
       </div>
@@ -1439,8 +1423,8 @@
 
       <div id="settingsPaneGeneral">
         <div class="settings-section">
-          <div class="settings-heading">外观主题</div>
-          <div class="theme-segment" id="themeSwitcher">
+          <div class="settings-heading">外观</div>
+          <div class="theme-segment" id="themeSwitcher" role="radiogroup" aria-label="外观主题">
             <button class="theme-opt" data-theme-val="porcelain-blue" type="button">瓷青</button>
             <button class="theme-opt" data-theme-val="yao-stone" type="button">曜石</button>
             <button class="theme-opt" data-theme-val="song-smoke" type="button">松烟</button>
@@ -1448,32 +1432,19 @@
           </div>
         </div>
 
-        <div class="settings-section">
-          <div class="settings-heading">提醒</div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-row-title">满血恢复通知</div>
-              <div class="setting-row-desc">冷却倒计时归零时发送系统桌面通知</div>
-            </div>
-            <button class="switch-btn" id="notifySwitch" role="switch" aria-checked="false" aria-label="满血恢复通知" type="button"></button>
-          </div>
-        </div>
-
-        <div class="settings-section">
-          <div class="settings-heading">添加账号与安全边界</div>
-          <div class="guide-list">
-            <div>
-              <strong>Antigravity（仅只读同步，不做自动切号）</strong>：为严格遵守官方条款、规避账户池风控，本工具不读写凭据库、不自动切号。在官方客户端登录新号后点「同步」即可自动收录；需先安装官方 <code style="font-family:var(--font-mono)">agy</code> CLI（与桌面端共享登录态）：
-              <div class="cmd-chip">
-                <code>irm https://antigravity.google/cli/install.ps1 | iex</code>
-                <button class="action-btn variant-plain size-sm" type="button" onclick="copyText('irm https://antigravity.google/cli/install.ps1 | iex')">复制</button>
-              </div>
-            </div>
-            <div>
-              <strong>Codex（支持实时查额与一键切号）</strong>：在 Codex 页签点击「添加账号」即可直接拉起浏览器授权收录新号（不会退出当前 Codex 账号，老号凭据不会失效）；也支持登录后点「同步」自动收录与一键切换。
+        <details class="settings-disclosure">
+          <summary>
+            <span>Antigravity 同步前提</span>
+            <svg class="disclosure-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="disclosure-body">
+            <div>仅通过官方只读命令同步当前登录账号，不接触凭据库。首次使用需先安装官方 <code style="font-family:var(--font-mono)">agy</code> CLI：</div>
+            <div class="cmd-chip">
+              <code>irm https://antigravity.google/cli/install.ps1 | iex</code>
+              <button class="action-btn variant-plain size-sm" type="button" onclick="copyText('irm https://antigravity.google/cli/install.ps1 | iex')">复制</button>
             </div>
           </div>
-        </div>
+        </details>
       </div>
 
       <div id="settingsPaneAbout" style="display:none">
@@ -1492,7 +1463,7 @@
 
         <div class="about-links">
           <a id="aboutRepoLink" href="https://github.com/Joshuayang228/quota-board" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
-          <a id="aboutReleasesLink" href="https://github.com/Joshuayang228/quota-board/releases" target="_blank" rel="noopener noreferrer">Releases 下载 ↗</a>
+          <a id="aboutReleasesLink" href="https://github.com/Joshuayang228/quota-board/releases" target="_blank" rel="noopener noreferrer">Releases ↗</a>
         </div>
       </div>
     </div>
@@ -1589,7 +1560,6 @@
   <script>
     const THEME_KEY = "agy-quota-mrcap-theme";
     const TAB_KEY = "agy-quota-active-tab";
-    const NOTIFY_KEY = "agy-quota-notify-enabled";
     const IGNORED_VER_KEY = "agy-quota-ignored-version";
 
     function isTauriEnv() {
@@ -1620,7 +1590,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.12", changelog: [] };
+    let appInfo = { version: "0.3.13", changelog: [] };
     let latestUpdateInfo = null;
     let isUpdatingApp = false;
     let updateProgressUnlisten = null;
@@ -1629,8 +1599,6 @@
     let codexOauthUnlisten = null;
     const savedTab = localStorage.getItem(TAB_KEY);
     let activeTab = ["current", "all", "agy", "codex"].includes(savedTab) ? savedTab : "current";
-    let notifyEnabled = localStorage.getItem(NOTIFY_KEY) === "true";
-    const notifiedKeys = new Set();
     let isSyncing = false;
     let isSwitchingCodex = false;
     let editingAccountId = null;
@@ -1653,86 +1621,11 @@
     });
     applyTheme(localStorage.getItem(THEME_KEY) || "porcelain-blue");
 
-    function updateNotifySwitchUI() {
-      const sw = document.getElementById("notifySwitch");
-      if (sw) sw.setAttribute("aria-checked", notifyEnabled ? "true" : "false");
-    }
-    updateNotifySwitchUI();
-
-    document.getElementById("notifySwitch").addEventListener("click", async () => {
-      if (!notifyEnabled) {
-        if (isTauriEnv()) {
-          notifyEnabled = true;
-          localStorage.setItem(NOTIFY_KEY, "true");
-          updateNotifySwitchUI();
-          showToast("已开启满血恢复系统通知");
-          window.__TAURI__.core
-            .invoke("send_notification", {
-              title: "Quota Board",
-              body: "满血恢复通知已开启，冷却归零时将提醒您。",
-            })
-            .catch(() => {});
-          return;
-        }
-        if (!("Notification" in window)) {
-          showToast("当前浏览器不支持桌面通知");
-          return;
-        }
-        const perm = await Notification.requestPermission();
-        if (perm !== "granted") {
-          showToast("未授予浏览器通知权限");
-          return;
-        }
-        notifyEnabled = true;
-        localStorage.setItem(NOTIFY_KEY, "true");
-        updateNotifySwitchUI();
-        showToast("已开启满血恢复通知");
-      } else {
-        notifyEnabled = false;
-        localStorage.setItem(NOTIFY_KEY, "false");
-        updateNotifySwitchUI();
-        showToast("已关闭满血恢复通知");
-      }
-    });
-
     function copyText(text) {
       navigator.clipboard?.writeText(text).then(
         () => showToast("已复制安装命令"),
         () => showToast("复制失败，请手动选中复制")
       );
-    }
-
-    function dispatchDesktopNotification(title, body) {
-      if (isTauriEnv()) {
-        window.__TAURI__.core.invoke("send_notification", { title, body }).catch(() => {});
-        return;
-      }
-      if ("Notification" in window && Notification.permission === "granted") {
-        new Notification(title, { body });
-      }
-    }
-
-    function checkRecoveryNotifications(now) {
-      if (!notifyEnabled) return;
-      if (!isTauriEnv() && (!("Notification" in window) || Notification.permission !== "granted")) return;
-      const all = [
-        ...(state.accounts || []).map((a) => ({ acc: a, svc: "Antigravity" })),
-        ...(state.codexAccounts || []).map((a) => ({ acc: a, svc: "Codex" })),
-      ];
-      all.forEach(({ acc, svc }) => {
-        [
-          { key: "5h", label: "5 小时额度", resetAt: acc.fiveHourResetAt },
-          { key: "weekly", label: "每周额度", resetAt: acc.weeklyResetAt },
-        ].forEach(({ key, label, resetAt }) => {
-          if (!resetAt) return;
-          const diff = now - resetAt;
-          const nid = `${acc.id}:${key}:${resetAt}`;
-          if (diff >= 0 && diff < 5000 && !notifiedKeys.has(nid)) {
-            notifiedKeys.add(nid);
-            dispatchDesktopNotification(`${svc} 额度已满血恢复`, `${displayTitle(acc)} · ${label}已刷新`);
-          }
-        });
-      });
     }
 
     const VIEW_TITLES = {
@@ -2541,7 +2434,6 @@
           return;
         }
         stack.innerHTML = cards.join("");
-        checkRecoveryNotifications(now);
         return;
       }
 
@@ -2566,7 +2458,6 @@
         }
 
         renderHealthList(stack, combined, now);
-        checkRecoveryNotifications(now);
         return;
       }
 
@@ -2601,7 +2492,6 @@
         q: getEffectiveQuota(acc, now),
       }));
       renderHealthList(stack, scopedItems, now);
-      checkRecoveryNotifications(now);
     }
 
     async function persistState(toastMsg) {
@@ -2661,11 +2551,17 @@
           const liveEmail = (agyRes.email || "").trim();
           if (liveEmail) {
             let targetAcc = state.accounts.find((a) => normalizeEmail(a.email) === normalizeEmail(liveEmail));
+            const inferred = agyRes.quota.inferredTier || "";
             if (!targetAcc) {
-              targetAcc = { id: "acc-" + Date.now(), name: liveEmail, email: liveEmail, tier: agyRes.quota.inferredTier || "", active: true, notes: "" };
+              targetAcc = { id: "acc-" + Date.now(), name: liveEmail, email: liveEmail, tier: inferred, active: true, notes: "" };
               state.accounts.push(targetAcc);
-            } else if (!targetAcc.tierCustomized && agyRes.quota.inferredTier) {
-              targetAcc.tier = agyRes.quota.inferredTier;
+            } else if (inferred === "Free") {
+              targetAcc.tier = "Free";
+              targetAcc.tierCustomized = false;
+            } else if (normalizeTierValue(targetAcc.tier, "agy") === "Free") {
+              // 原免费号已升级为付费档（返回了 5h / Claude 额度桶），清除过期的 Free 标注
+              targetAcc.tier = "";
+              targetAcc.tierCustomized = false;
             }
             state.accounts.forEach((a) => { a.active = (a.id === targetAcc.id); });
             const { inferredTier, ...quotaFields } = agyRes.quota;

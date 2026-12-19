@@ -12,7 +12,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, WindowEvent};
-use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::UpdaterExt;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use url::{form_urlencoded, Url};
@@ -1096,6 +1095,14 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.13",
+                "date": "2026-12-20",
+                "items": [
+                    "按 mrcap-ui 规范重构「设置」弹窗：精简宽幅、外观改用单行分段控件、下划线双页签、安装说明默认折叠并移除无用的通知开关",
+                    "修复 Antigravity 账号从 Free 升级为付费订阅后仍滞留「Free」标签的问题（支持 Free 与付费状态双向自动同步）"
+                ]
+            },
+            {
                 "version": "0.3.12",
                 "date": "2026-12-19",
                 "items": [
@@ -1390,16 +1397,6 @@ async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn send_notification(app: tauri::AppHandle, title: String, body: String) -> Result<(), String> {
-    app.notification()
-        .builder()
-        .title(title)
-        .body(body)
-        .show()
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err("仅允许打开 HTTP/HTTPS 链接".into());
@@ -1410,7 +1407,6 @@ fn open_external(url: String) -> Result<(), String> {
 fn main() {
     let _ = Map::new(); // keep import clean if needed
     tauri::Builder::default()
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let show_i = MenuItem::with_id(app, "show", "打开 Quota Board", true, None::<&str>)?;
@@ -1472,7 +1468,6 @@ fn main() {
             get_app_info,
             check_update,
             install_update,
-            send_notification,
             open_external
         ])
         .run(tauri::generate_context!())
