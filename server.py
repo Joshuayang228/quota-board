@@ -23,7 +23,8 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
-from datetime import datetime
+import math
+from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -39,10 +40,17 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.16"
+APP_VERSION = "0.3.17"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.17",
+        "date": "2026-12-20",
+        "items": [
+            "Codex 卡片底栏新增可用「限额重置次数」与「点数余额」展示（为 0 自动隐藏），悬浮重置次数可查看具体到期时间",
+        ],
+    },
     {
         "version": "0.3.16",
         "date": "2026-12-20",
@@ -297,6 +305,8 @@ def build_demo_data() -> dict:
                 "fiveHourResetAt": now + int(2.6 * hour),
                 "weeklyPct": 68,
                 "weeklyResetAt": now + int(6.3 * day),
+                "creditsBalance": None,
+                "resetCreditsExpiresAt": [],
                 "lastRecordedAt": now,
                 "expired": False,
             },
@@ -310,6 +320,11 @@ def build_demo_data() -> dict:
                 "fiveHourResetAt": now + int(4.1 * hour),
                 "weeklyPct": 88,
                 "weeklyResetAt": now + int(4.9 * day),
+                "creditsBalance": 1200,
+                "resetCreditsExpiresAt": [
+                    datetime.fromtimestamp((now + 9 * day) / 1000, tz=timezone.utc).isoformat(),
+                    datetime.fromtimestamp((now + 23 * day) / 1000, tz=timezone.utc).isoformat(),
+                ],
                 "lastRecordedAt": now,
                 "expired": False,
             },
@@ -653,6 +668,70 @@ def read_codex_session_fallback() -> dict | None:
     return None
 
 
+def parse_codex_credits_balance(credits: dict | None) -> float | None:
+    if not isinstance(credits, dict):
+        return None
+    if not credits.get("has_credits") or credits.get("unlimited"):
+        return None
+    raw = credits.get("balance")
+    try:
+        bal = float(str(raw).strip()) if isinstance(raw, str) else float(raw)
+    except (TypeError, ValueError):
+        return None
+    return bal if math.isfinite(bal) and bal > 0 else None
+
+
+def parse_codex_reset_credits(body: dict | None, now_dt: datetime | None = None) -> list[str | None] | None:
+    if not isinstance(body, dict):
+        return None
+    now_utc = now_dt or datetime.now(timezone.utc)
+    parsed: list[tuple[datetime | None, str | None]] = []
+    for item in body.get("credits") or []:
+        if not isinstance(item, dict) or item.get("status") != "available":
+            continue
+        raw_exp = str(item.get("expires_at") or "").strip()
+        if not raw_exp:
+            parsed.append((None, None))
+            continue
+        try:
+            dt = datetime.fromisoformat(raw_exp.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            else:
+                dt = dt.astimezone(timezone.utc)
+            if dt > now_utc:
+                parsed.append((dt, dt.isoformat()))
+        except Exception:
+            parsed.append((None, None))
+    parsed.sort(key=lambda pair: (pair[0] is None, pair[0] or datetime.max.replace(tzinfo=timezone.utc)))
+    return [iso for _, iso in parsed]
+
+
+def query_codex_reset_credits(access_token: str, account_id: str | None) -> list[str | None] | None:
+    """查询 Codex 可用的限额重置次数，失败静默返回 None，不影响主额度。"""
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "User-Agent": "codex-cli",
+        "Accept": "application/json",
+        "OpenAI-Beta": "codex-1",
+    }
+    if account_id:
+        headers["ChatGPT-Account-Id"] = account_id
+    req = urllib.request.Request(
+        "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits",
+        headers=headers,
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            if not (200 <= resp.status < 300):
+                return None
+            body = json.loads(resp.read().decode("utf-8", errors="replace"))
+        return parse_codex_reset_credits(body)
+    except Exception:
+        return None
+
+
 def query_codex_wham_usage(access_token: str, account_id: str | None) -> dict:
     """调用与 Codex CLI 相同的 wham/usage 实时额度端点。"""
     headers = {
@@ -697,6 +776,7 @@ def query_codex_wham_usage(access_token: str, account_id: str | None) -> dict:
             week_pct, week_reset = rem, reset_ms
 
     plan_label = parse_codex_plan_label(body.get("plan_type")) if body.get("plan_type") else None
+    credits_balance = parse_codex_credits_balance(body.get("credits"))
     return {
         "ok": True,
         "expired": False,
@@ -706,6 +786,7 @@ def query_codex_wham_usage(access_token: str, account_id: str | None) -> dict:
             "fiveHourResetAt": five_reset,
             "weeklyPct": week_pct,
             "weeklyResetAt": week_reset,
+            "creditsBalance": credits_balance,
         },
     }
 
@@ -740,6 +821,8 @@ def sync_codex_accounts() -> dict:
             "fiveHourResetAt": prev.get("fiveHourResetAt"),
             "weeklyPct": prev.get("weeklyPct", 100),
             "weeklyResetAt": prev.get("weeklyResetAt"),
+            "creditsBalance": prev.get("creditsBalance"),
+            "resetCreditsExpiresAt": prev.get("resetCreditsExpiresAt"),
             "lastRecordedAt": prev.get("lastRecordedAt"),
             "expired": False,
         }
@@ -748,6 +831,9 @@ def sync_codex_accounts() -> dict:
             res = query_codex_wham_usage(ident["accessToken"], ident["accountId"])
             if res.get("ok"):
                 acc.update(res["quota"])
+                reset_credits = query_codex_reset_credits(ident["accessToken"], ident["accountId"])
+                if reset_credits is not None:
+                    acc["resetCreditsExpiresAt"] = reset_credits
                 acc["lastRecordedAt"] = now_ms
                 acc["expired"] = False
                 if res.get("planLabel") and not prev.get("tierCustomized"):

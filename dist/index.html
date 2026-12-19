@@ -1177,6 +1177,38 @@
       min-width: 0;
     }
 
+    .codex-extra-tip {
+      text-decoration: underline dotted color-mix(in srgb, var(--text-muted) 65%, transparent);
+      text-underline-offset: 3px;
+      cursor: default;
+    }
+
+    .floating-tooltip {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: var(--z-popover);
+      max-width: 240px;
+      padding: 7px 10px;
+      border-radius: var(--radius-md);
+      background: var(--dropdown-bg);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-popover);
+      color: var(--text-primary);
+      font-size: var(--type-meta);
+      line-height: 1.55;
+      font-variant-numeric: tabular-nums;
+      white-space: pre-line;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 120ms var(--motion-ease), visibility 120ms var(--motion-ease);
+    }
+    .floating-tooltip.show {
+      opacity: 1;
+      visibility: visible;
+    }
+
     .card-foot-actions {
       display: flex;
       align-items: center;
@@ -1626,6 +1658,7 @@
   </div>
 
   <div class="theme-reveal-aura" aria-hidden="true"></div>
+  <div class="floating-tooltip" id="floatingTooltip" role="tooltip" aria-hidden="true"></div>
   <div class="toast" id="toast"></div>
 
   <script>
@@ -1661,7 +1694,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.16", changelog: [] };
+    let appInfo = { version: "0.3.17", changelog: [] };
     let latestUpdateInfo = null;
     let isUpdatingApp = false;
     let updateProgressUnlisten = null;
@@ -1781,6 +1814,7 @@
     let lastFilterBarSig = "";
 
     function setActiveTab(tab) {
+      hideFloatingTooltip();
       activeTab = ["current", "all", "agy", "codex"].includes(tab) ? tab : "current";
       activeTierFilter = "all";
       lastFilterBarSig = "";
@@ -1802,6 +1836,7 @@
     });
 
     function setTierFilter(tierKey) {
+      hideFloatingTooltip();
       if (tierKey === "all") {
         activeTierFilter = "all";
       } else {
@@ -2435,6 +2470,111 @@
       return found ? found.short : normalized;
     }
 
+    function getActiveResetCredits(acc, now = Date.now()) {
+      if (!Array.isArray(acc.resetCreditsExpiresAt)) return [];
+      return acc.resetCreditsExpiresAt.filter((iso) => {
+        if (iso === null || iso === undefined || iso === "") return true;
+        const ts = Date.parse(iso);
+        return !Number.isFinite(ts) || ts > now;
+      });
+    }
+
+    function formatCreditsBalance(val) {
+      if (val === null || val === undefined || val === "") return "";
+      const num = Number(val);
+      if (!Number.isFinite(num) || num <= 0) return "";
+      if (Math.abs(num - Math.round(num)) < 1e-6) {
+        return Math.round(num).toLocaleString("en-US");
+      }
+      return num.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    function formatExpiryDate(iso) {
+      if (!iso) return "长期有效";
+      const ts = Date.parse(iso);
+      if (!Number.isFinite(ts)) return "长期有效";
+      const d = new Date(ts);
+      const now = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const h = String(d.getHours()).padStart(2, "0");
+      const min = String(d.getMinutes()).padStart(2, "0");
+      if (y !== now.getFullYear()) return `${y}/${m}/${day} ${h}:${min}`;
+      return `${m}/${day} ${h}:${min}`;
+    }
+
+    function formatResetCreditsTooltip(list) {
+      if (!list.length) return "";
+      if (list.length === 1) {
+        const label = formatExpiryDate(list[0]);
+        return label === "长期有效" ? "限额重置次数 · 长期有效" : `到期时间：${label}`;
+      }
+      const lines = list.map((iso, idx) => `${idx + 1}. ${formatExpiryDate(iso)}`);
+      return `限额重置到期时间\n${lines.join("\n")}`;
+    }
+
+    let activeTooltipKey = "";
+
+    function positionFloatingTooltip(targetEl) {
+      const tipEl = document.getElementById("floatingTooltip");
+      if (!tipEl || !targetEl) return;
+      const text = targetEl.dataset.tooltip || "";
+      if (!text) {
+        hideFloatingTooltip();
+        return;
+      }
+      tipEl.textContent = text;
+      tipEl.classList.add("show");
+      tipEl.setAttribute("aria-hidden", "false");
+
+      const rect = targetEl.getBoundingClientRect();
+      const tipRect = tipEl.getBoundingClientRect();
+      const gap = 8;
+      let left = rect.left;
+      left = Math.max(10, Math.min(left, window.innerWidth - tipRect.width - 10));
+      let top = rect.top - tipRect.height - gap;
+      if (top < 10) {
+        top = rect.bottom + gap;
+      }
+      tipEl.style.left = `${Math.round(left)}px`;
+      tipEl.style.top = `${Math.round(top)}px`;
+    }
+
+    function hideFloatingTooltip() {
+      activeTooltipKey = "";
+      const tipEl = document.getElementById("floatingTooltip");
+      if (!tipEl) return;
+      tipEl.classList.remove("show");
+      tipEl.setAttribute("aria-hidden", "true");
+    }
+
+    function syncFloatingTooltip() {
+      if (!activeTooltipKey) return;
+      const escaped = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(activeTooltipKey) : activeTooltipKey.replace(/"/g, '\\"');
+      const targetEl = document.querySelector(`[data-tooltip-key="${escaped}"]`);
+      if (!targetEl) {
+        hideFloatingTooltip();
+        return;
+      }
+      positionFloatingTooltip(targetEl);
+    }
+
+    document.addEventListener("mouseover", (e) => {
+      const target = e.target?.closest?.("[data-tooltip]");
+      if (!target) return;
+      activeTooltipKey = target.dataset.tooltipKey || "";
+      positionFloatingTooltip(target);
+    });
+    document.addEventListener("mouseout", (e) => {
+      const target = e.target?.closest?.("[data-tooltip]");
+      if (!target) return;
+      if (e.relatedTarget?.closest?.("[data-tooltip]") === target) return;
+      hideFloatingTooltip();
+    });
+    window.addEventListener("scroll", hideFloatingTooltip, { passive: true });
+    window.addEventListener("pointerdown", hideFloatingTooltip, { passive: true });
+
     function renderAccountCard(acc, scope, now, isCurrentTab = false) {
       const isCodex = scope === "codex";
       const q = getEffectiveQuota(acc, now);
@@ -2444,6 +2584,17 @@
       const footParts = [];
       if (!isCodex && q.recorded && (q.tpFPct !== null || q.tpWPct !== null)) {
         footParts.push(`Claude / GPT · 5 小时 ${q.tpFPct ?? "—"}% · 周 ${q.tpWPct ?? "—"}%`);
+      }
+      if (isCodex && q.recorded) {
+        const activeResets = getActiveResetCredits(acc, now);
+        if (activeResets.length > 0) {
+          const tip = formatResetCreditsTooltip(activeResets);
+          footParts.push(`<span class="codex-extra-tip" data-tooltip="${escapeHtml(tip)}" data-tooltip-key="${escapeHtml(acc.id)}">重置 ${activeResets.length} 次</span>`);
+        }
+        const creditsText = formatCreditsBalance(acc.creditsBalance);
+        if (creditsText) {
+          footParts.push(`点数 ${creditsText}`);
+        }
       }
       if (acc.notes && acc.notes.trim()) {
         footParts.push(escapeHtml(acc.notes.trim()));
@@ -2525,6 +2676,11 @@
     }
 
     function render() {
+      renderContent();
+      syncFloatingTooltip();
+    }
+
+    function renderContent() {
       const now = Date.now();
       const stack = document.getElementById("accountStack");
       stack.classList.toggle("is-current-tab", activeTab === "current");

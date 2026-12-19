@@ -507,6 +507,87 @@ fn read_codex_session_fallback() -> Option<Value> {
     None
 }
 
+fn parse_codex_credits_balance(credits: &Value) -> Option<f64> {
+    if !credits
+        .get("has_credits")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        return None;
+    }
+    if credits
+        .get("unlimited")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        return None;
+    }
+    let bal = match credits.get("balance") {
+        Some(Value::Number(n)) => n.as_f64(),
+        Some(Value::String(s)) => s.trim().parse::<f64>().ok(),
+        _ => None,
+    }?;
+    if bal.is_finite() && bal > 0.0 {
+        Some(bal)
+    } else {
+        None
+    }
+}
+
+fn parse_codex_reset_credits(body: &Value, now: chrono::DateTime<chrono::Utc>) -> Option<Vec<Value>> {
+    let obj = body.as_object()?;
+    let mut parsed: Vec<(Option<chrono::DateTime<chrono::Utc>>, Value)> = Vec::new();
+    if let Some(list) = obj.get("credits").and_then(Value::as_array) {
+        for item in list {
+            if item.get("status").and_then(Value::as_str) != Some("available") {
+                continue;
+            }
+            match item.get("expires_at").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
+                None => parsed.push((None, Value::Null)),
+                Some(raw) => match DateTime::parse_from_rfc3339(raw) {
+                    Ok(dt) => {
+                        let utc = dt.with_timezone(&chrono::Utc);
+                        if utc > now {
+                            parsed.push((Some(utc), Value::String(utc.to_rfc3339())));
+                        }
+                    }
+                    Err(_) => parsed.push((None, Value::Null)),
+                },
+            }
+        }
+    }
+    parsed.sort_by(|(a, _), (b, _)| match (a, b) {
+        (Some(da), Some(db)) => da.cmp(db),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
+    });
+    Some(parsed.into_iter().map(|(_, v)| v).collect())
+}
+
+async fn query_codex_reset_credits(
+    client: &reqwest::Client,
+    access_token: &str,
+    account_id: &str,
+) -> Option<Vec<Value>> {
+    let mut req = client
+        .get("https://chatgpt.com/backend-api/wham/rate-limit-reset-credits")
+        .timeout(Duration::from_secs(8))
+        .header("Authorization", format!("Bearer {access_token}"))
+        .header("User-Agent", "codex-cli")
+        .header("Accept", "application/json")
+        .header("OpenAI-Beta", "codex-1");
+    if !account_id.is_empty() {
+        req = req.header("ChatGPT-Account-Id", account_id);
+    }
+    let resp = req.send().await.ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let body: Value = resp.json().await.ok()?;
+    parse_codex_reset_credits(&body, chrono::Utc::now())
+}
+
 async fn query_codex_wham(client: &reqwest::Client, access_token: &str, account_id: &str) -> Result<(Value, Option<String>), (bool, String)> {
     let mut req = client
         .get("https://chatgpt.com/backend-api/wham/usage")
@@ -561,12 +642,15 @@ async fn query_codex_wham(client: &reqwest::Client, access_token: &str, account_
         .filter(|s| !s.is_empty())
         .map(parse_codex_plan_label);
 
+    let credits_balance = body.get("credits").and_then(parse_codex_credits_balance);
+
     Ok((
         json!({
             "fiveHourPct": fp,
             "fiveHourResetAt": fr,
             "weeklyPct": wp,
-            "weeklyResetAt": wr
+            "weeklyResetAt": wr,
+            "creditsBalance": credits_balance
         }),
         plan_label,
     ))
@@ -688,11 +772,19 @@ async fn sync_codex() -> Value {
         let mut fr = prev.and_then(|p| p.get("fiveHourResetAt")).and_then(Value::as_i64);
         let mut wp = prev.and_then(|p| p.get("weeklyPct")).and_then(Value::as_i64).unwrap_or(100);
         let mut wr = prev.and_then(|p| p.get("weeklyResetAt")).and_then(Value::as_i64);
+        let mut credits_balance = prev.and_then(|p| p.get("creditsBalance")).and_then(Value::as_f64);
+        let mut reset_credits = prev
+            .and_then(|p| p.get("resetCreditsExpiresAt"))
+            .and_then(Value::as_array)
+            .cloned();
         let mut last_rec = prev.and_then(|p| p.get("lastRecordedAt")).and_then(Value::as_i64);
         let mut expired = false;
 
         if let Some(id_ref) = &ident {
-            let mut result = query_codex_wham(&client, &id_ref.access_token, &id_ref.account_id).await;
+            let (mut result, mut reset_res) = tokio::join!(
+                query_codex_wham(&client, &id_ref.access_token, &id_ref.account_id),
+                query_codex_reset_credits(&client, &id_ref.access_token, &id_ref.account_id),
+            );
 
             // Access token expired -> try silent refresh_token renewal before marking expired
             if matches!(result, Err((true, _))) && !id_ref.refresh_token.is_empty() {
@@ -721,7 +813,12 @@ async fn sync_codex() -> Value {
                     if is_active {
                         let _ = atomic_write_json(&codex_auth_file(), &auth, true);
                     }
-                    result = query_codex_wham(&client, &new_access, &id_ref.account_id).await;
+                    let (r2, rc2) = tokio::join!(
+                        query_codex_wham(&client, &new_access, &id_ref.account_id),
+                        query_codex_reset_credits(&client, &new_access, &id_ref.account_id),
+                    );
+                    result = r2;
+                    reset_res = rc2;
                 }
             }
 
@@ -731,6 +828,10 @@ async fn sync_codex() -> Value {
                     fr = q["fiveHourResetAt"].as_i64();
                     wp = q["weeklyPct"].as_i64().unwrap_or(100);
                     wr = q["weeklyResetAt"].as_i64();
+                    credits_balance = q.get("creditsBalance").and_then(Value::as_f64);
+                    if let Some(rc) = reset_res {
+                        reset_credits = Some(rc);
+                    }
                     last_rec = Some(ts);
                     if let Some(pl) = plan_label {
                         if !tier_customized {
@@ -765,6 +866,8 @@ async fn sync_codex() -> Value {
             "fiveHourResetAt": fr,
             "weeklyPct": wp,
             "weeklyResetAt": wr,
+            "creditsBalance": credits_balance,
+            "resetCreditsExpiresAt": reset_credits,
             "lastRecordedAt": last_rec,
             "expired": expired
         }));
@@ -1093,6 +1196,14 @@ fn get_app_info() -> Value {
         "repoUrl": format!("https://github.com/{GITHUB_REPO}"),
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
+            {
+                "version": "0.3.17",
+                "date": "2026-12-20",
+                "items": [
+                    "Codex 账号卡片底栏新增「限额重置次数」与「额外点数余额」展示（仅在有余额或可用次数时显示，为 0 自动隐藏）",
+                    "鼠标悬浮在重置次数上即可查看每次可用次数的具体到期时间，过期后实时自动剔除计数"
+                ]
+            },
             {
                 "version": "0.3.16",
                 "date": "2026-12-20",
