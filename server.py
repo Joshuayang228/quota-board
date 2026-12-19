@@ -39,7 +39,7 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.3"
+APP_VERSION = "0.3.4"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [

@@ -740,6 +740,13 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.4",
+                "date": "2026-12-19",
+                "items": [
+                    "顶栏 Tab 与操作区支持吸顶冻结（滚动时自动启用半透明毛玻璃与轻分割底线）"
+                ]
+            },
+            {
                 "version": "0.3.3",
                 "date": "2026-12-19",
                 "items": [
