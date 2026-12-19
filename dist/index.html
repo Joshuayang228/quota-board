@@ -1111,7 +1111,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.1", changelog: [] };
+    let appInfo = { version: "0.3.2", changelog: [] };
     let latestUpdateInfo = null;
     const savedTab = localStorage.getItem(TAB_KEY);
     let activeTab = ["current", "agy", "codex"].includes(savedTab) ? savedTab : "current";
@@ -1431,29 +1431,29 @@
         };
       }
 
-      let fPct = Number.isFinite(acc.fiveHourPct) ? acc.fiveHourPct : 100;
+      let fPct = Number.isFinite(acc.fiveHourPct) ? acc.fiveHourPct : null;
       let fRecovered = false, fRemainMs = 0;
-      if (acc.fiveHourResetAt) {
+      if (fPct !== null && acc.fiveHourResetAt) {
         if (now >= acc.fiveHourResetAt) { fPct = 100; fRecovered = true; }
         else { fRemainMs = acc.fiveHourResetAt - now; }
       }
 
-      let wPct = Number.isFinite(acc.weeklyPct) ? acc.weeklyPct : 100;
+      let wPct = Number.isFinite(acc.weeklyPct) ? acc.weeklyPct : null;
       let wRecovered = false, wRemainMs = 0;
-      if (acc.weeklyResetAt) {
+      if (wPct !== null && acc.weeklyResetAt) {
         if (now >= acc.weeklyResetAt) { wPct = 100; wRecovered = true; }
         else { wRemainMs = acc.weeklyResetAt - now; }
       }
 
-      let tpFPct = Number.isFinite(acc.thirdPartyFiveHourPct) ? acc.thirdPartyFiveHourPct : 100;
-      if (acc.thirdPartyFiveHourResetAt && now >= acc.thirdPartyFiveHourResetAt) tpFPct = 100;
-      let tpWPct = Number.isFinite(acc.thirdPartyWeeklyPct) ? acc.thirdPartyWeeklyPct : 100;
-      if (acc.thirdPartyWeeklyResetAt && now >= acc.thirdPartyWeeklyResetAt) tpWPct = 100;
+      let tpFPct = Number.isFinite(acc.thirdPartyFiveHourPct) ? acc.thirdPartyFiveHourPct : null;
+      if (tpFPct !== null && acc.thirdPartyFiveHourResetAt && now >= acc.thirdPartyFiveHourResetAt) tpFPct = 100;
+      let tpWPct = Number.isFinite(acc.thirdPartyWeeklyPct) ? acc.thirdPartyWeeklyPct : null;
+      if (tpWPct !== null && acc.thirdPartyWeeklyResetAt && now >= acc.thirdPartyWeeklyResetAt) tpWPct = 100;
 
       let toneClass = "tone-ok";
       let statusText = "正常";
-      if (wPct <= 0) { toneClass = "tone-danger"; statusText = "周耗尽"; }
-      else if (fPct <= 0) { toneClass = "tone-warn"; statusText = "冷却中"; }
+      if (wPct !== null && wPct <= 0) { toneClass = "tone-danger"; statusText = "周耗尽"; }
+      else if (fPct !== null && fPct <= 0) { toneClass = "tone-warn"; statusText = "冷却中"; }
 
       return { recorded: true, fPct, fRemainMs, fRecovered, wPct, wRemainMs, wRecovered, tpFPct, tpWPct, toneClass, statusText };
     }
@@ -1463,7 +1463,9 @@
       let leftTimer = "尚未同步";
       let rightTime = "";
       if (recorded) {
-        if (remainMs > 0) {
+        if (pct === null) {
+          leftTimer = "该档位不含此项";
+        } else if (remainMs > 0) {
           leftTimer = `<span class="timer-mono">${formatDuration(remainMs)}</span>`;
           rightTime = formatClockTime(resetAt);
         } else if (recovered) {
@@ -1518,18 +1520,19 @@
 
     function normalizeTierValue(raw, scope) {
       const val = String(raw || "").trim();
+      if (!val) return "";
       if (scope === "codex") {
-        if (!val || val === "ChatGPT") return "ChatGPT Plus";
+        if (val === "ChatGPT") return "";
         if (val === "Free") return "ChatGPT Free";
         if (val === "ChatGPT Team" || val === "Team") return "ChatGPT Business";
         return val;
       }
-      if (!val) return "Google AI Pro";
       return val;
     }
 
     function shortTierLabel(raw, scope) {
       const normalized = normalizeTierValue(raw, scope);
+      if (!normalized) return "";
       const list = scope === "codex" ? CODEX_TIERS : AGY_TIERS;
       const found = list.find((t) => t.value === normalized);
       return found ? found.short : normalized;
@@ -1542,8 +1545,8 @@
       const tierShort = shortTierLabel(acc.tier, scope);
 
       const footParts = [];
-      if (!isCodex && q.recorded) {
-        footParts.push(`Claude / GPT · 5 小时 ${q.tpFPct}% · 周 ${q.tpWPct}%`);
+      if (!isCodex && q.recorded && (q.tpFPct !== null || q.tpWPct !== null)) {
+        footParts.push(`Claude / GPT · 5 小时 ${q.tpFPct ?? "—"}% · 周 ${q.tpWPct ?? "—"}%`);
       }
       if (acc.notes && acc.notes.trim()) {
         footParts.push(escapeHtml(acc.notes.trim()));
@@ -1555,7 +1558,7 @@
             <div class="card-identity">
               <div class="card-tier">
                 <span class="service-tag">${isCodex ? ICON_CODEX : ICON_AGY}<span>${isCodex ? "Codex" : "Antigravity"}</span></span>
-                <span class="tier-badge">${escapeHtml(tierShort)}</span>
+                ${tierShort ? `<span class="tier-badge">${escapeHtml(tierShort)}</span>` : ""}
                 ${!isCurrentTab && acc.active ? `<span class="card-current-tag">· 当前</span>` : ""}
               </div>
               <h2 class="card-email" title="${title}">${title}</h2>
@@ -1712,11 +1715,14 @@
           if (liveEmail) {
             let targetAcc = state.accounts.find((a) => normalizeEmail(a.email) === normalizeEmail(liveEmail));
             if (!targetAcc) {
-              targetAcc = { id: "acc-" + Date.now(), name: liveEmail, email: liveEmail, tier: "Google AI Pro", active: true, notes: "" };
+              targetAcc = { id: "acc-" + Date.now(), name: liveEmail, email: liveEmail, tier: agyRes.quota.inferredTier || "", active: true, notes: "" };
               state.accounts.push(targetAcc);
+            } else if (!targetAcc.tierCustomized && agyRes.quota.inferredTier) {
+              targetAcc.tier = agyRes.quota.inferredTier;
             }
             state.accounts.forEach((a) => { a.active = (a.id === targetAcc.id); });
-            Object.assign(targetAcc, agyRes.quota, { lastRecordedAt: Date.now() });
+            const { inferredTier, ...quotaFields } = agyRes.quota;
+            Object.assign(targetAcc, quotaFields, { lastRecordedAt: Date.now() });
             msgs.unshift(liveEmail);
             needPersist = true;
           }
@@ -1775,10 +1781,10 @@
       const tiers = scope === "codex" ? CODEX_TIERS : AGY_TIERS;
       const currentVal = normalizeTierValue(acc.tier, scope);
       const selectEl = document.getElementById("accTier");
-      selectEl.innerHTML = tiers
+      selectEl.innerHTML = `<option value="">未标注</option>` + tiers
         .map((t) => `<option value="${escapeHtml(t.value)}">${escapeHtml(t.label)}</option>`)
         .join("");
-      if (!tiers.some((t) => t.value === currentVal)) {
+      if (currentVal && !tiers.some((t) => t.value === currentVal)) {
         selectEl.innerHTML += `<option value="${escapeHtml(currentVal)}">${escapeHtml(currentVal)}</option>`;
       }
       selectEl.value = currentVal;
@@ -1815,7 +1821,7 @@
       const acc = list.find((a) => a.id === editingAccountId);
       if (!acc) return;
       acc.tier = document.getElementById("accTier").value;
-      if (editingScope === "codex") acc.tierCustomized = true;
+      acc.tierCustomized = Boolean(acc.tier);
       acc.notes = document.getElementById("accNotes").value.trim();
       closeModal("accountModal");
       persistState("已保存修改");

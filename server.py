@@ -39,7 +39,7 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.1"
+APP_VERSION = "0.3.2"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
@@ -275,12 +275,12 @@ def parse_agy_usage_payload(raw_stdout: str) -> dict:
             if bid:
                 buckets_by_id[bid] = b
 
-    def extract(bid: str) -> tuple[int, int | None]:
+    def extract(bid: str) -> tuple[int | None, int | None]:
         b = buckets_by_id.get(bid)
         if not b:
-            return 100, None
+            return None, None
         frac = b.get("remaining_fraction")
-        pct = round(max(0.0, min(1.0, float(frac))) * 100) if frac is not None else 100
+        pct = round(max(0.0, min(1.0, float(frac))) * 100) if frac is not None else None
         reset_ms = parse_iso_to_ms(b.get("reset_time"))
         return pct, reset_ms
 
@@ -288,6 +288,8 @@ def parse_agy_usage_payload(raw_stdout: str) -> dict:
     g_5_pct, g_5_reset = extract("gemini-5h")
     tp_w_pct, tp_w_reset = extract("3p-weekly")
     tp_5_pct, tp_5_reset = extract("3p-5h")
+
+    inferred_tier = "Free" if (g_5_pct is None and tp_w_pct is None and tp_5_pct is None) else None
 
     return {
         "weeklyPct": g_w_pct,
@@ -298,6 +300,7 @@ def parse_agy_usage_payload(raw_stdout: str) -> dict:
         "thirdPartyWeeklyResetAt": tp_w_reset,
         "thirdPartyFiveHourPct": tp_5_pct,
         "thirdPartyFiveHourResetAt": tp_5_reset,
+        "inferredTier": inferred_tier,
     }
 
 

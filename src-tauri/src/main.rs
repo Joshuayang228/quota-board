@@ -238,17 +238,16 @@ fn parse_agy_usage(stdout: &str) -> Result<Value, String> {
         }
     }
 
-    let extract = |bid: &str| -> (i64, Option<i64>) {
+    let extract = |bid: &str| -> (Option<i64>, Option<i64>) {
         if let Some(b) = buckets.get(bid) {
             let pct = b
                 .get("remaining_fraction")
                 .and_then(Value::as_f64)
-                .map(|f| (f.clamp(0.0, 1.0) * 100.0).round() as i64)
-                .unwrap_or(100);
+                .map(|f| (f.clamp(0.0, 1.0) * 100.0).round() as i64);
             let reset = parse_iso_to_ms(b.get("reset_time").and_then(Value::as_str));
             (pct, reset)
         } else {
-            (100, None)
+            (None, None)
         }
     };
 
@@ -256,6 +255,14 @@ fn parse_agy_usage(stdout: &str) -> Result<Value, String> {
     let (g5_pct, g5_reset) = extract("gemini-5h");
     let (tpw_pct, tpw_reset) = extract("3p-weekly");
     let (tp5_pct, tp5_reset) = extract("3p-5h");
+
+    // agy usage --json 不直接返回套餐名：无 5h 桶且无 3p 桶时可确定为 Free/Starter 档；
+    // 付费档（Pro/Ultra/Team）无法单凭 buckets 细分，返回 None 由用户按需在编辑里标注，绝不瞎猜。
+    let inferred_tier: Option<&str> = if g5_pct.is_none() && tpw_pct.is_none() && tp5_pct.is_none() {
+        Some("Free")
+    } else {
+        None
+    };
 
     Ok(json!({
         "weeklyPct": gw_pct,
@@ -265,7 +272,8 @@ fn parse_agy_usage(stdout: &str) -> Result<Value, String> {
         "thirdPartyWeeklyPct": tpw_pct,
         "thirdPartyWeeklyResetAt": tpw_reset,
         "thirdPartyFiveHourPct": tp5_pct,
-        "thirdPartyFiveHourResetAt": tp5_reset
+        "thirdPartyFiveHourResetAt": tp5_reset,
+        "inferredTier": inferred_tier
     }))
 }
 
@@ -319,7 +327,7 @@ fn parse_codex_plan_label(raw: &str) -> String {
         "edu" => "ChatGPT Edu".into(),
         "go" => "ChatGPT Go".into(),
         "free" => "ChatGPT Free".into(),
-        "" => "ChatGPT Plus".into(),
+        "" => "".into(),
         other => other.to_string(),
     }
 }
@@ -731,6 +739,14 @@ fn get_app_info() -> Value {
         "repoUrl": format!("https://github.com/{GITHUB_REPO}"),
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
+            {
+                "version": "0.3.2",
+                "date": "2026-12-19",
+                "items": [
+                    "修复 Antigravity 免费账号误显示为 Pro 的问题：自动识别 Free 档位，无法确定付费细分档位时不再瞎猜写死",
+                    "无 5 小时额度或无 Claude/GPT 分组的账号不再伪造 100%，诚实显示为无此项"
+                ]
+            },
             {
                 "version": "0.3.1",
                 "date": "2026-12-19",
