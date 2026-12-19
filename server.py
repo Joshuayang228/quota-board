@@ -1,0 +1,700 @@
+#!/usr/bin/env python3
+"""
+Antigravity & Codex 多账号额度看板（纯本地服务）
+- 仅监听 127.0.0.1（本机回环地址）
+- Antigravity 严格遵循低风险安全区：仅调用官方只读命令 `agy login --status` 与 `agy usage --json`，不碰凭据库、不自动切号
+- Codex 支持本地 ~/.codex/auth.json 身份识别、wham/usage 实时查额（失败回退本地会话日志）与多号暂存一键切号
+- 账号元数据保存在 data/accounts.json；Codex 本地凭据暂存隔离在 data/codex-stash.json（不随导出备份外泄）
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+import webbrowser
+from datetime import datetime
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+DATA_FILE = DATA_DIR / "accounts.json"
+CODEX_STASH_FILE = DATA_DIR / "codex-stash.json"
+INDEX_FILE = BASE_DIR / "index.html"
+DEFAULT_PORT = 18765
+
+
+# ==================== Antigravity (纯官方只读命令) ====================
+
+
+def find_agy_exe() -> str | None:
+    found = shutil.which("agy")
+    if found:
+        return found
+    candidates = []
+    if os.name == "nt":
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        if local_app_data:
+            candidates.append(Path(local_app_data) / "agy" / "bin" / "agy.exe")
+        candidates.append(Path.home() / "AppData" / "Local" / "agy" / "bin" / "agy.exe")
+    else:
+        candidates.extend([
+            Path.home() / ".local" / "bin" / "agy",
+            Path("/usr/local/bin/agy"),
+            Path("/opt/homebrew/bin/agy"),
+        ])
+    for p in candidates:
+        if p.exists():
+            return str(p)
+    return None
+
+
+def parse_iso_to_ms(iso_str: str | None) -> int | None:
+    if not iso_str:
+        return None
+    try:
+        dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        return int(dt.timestamp() * 1000)
+    except Exception:
+        return None
+
+
+def parse_agy_usage_payload(raw_stdout: str) -> dict:
+    start = raw_stdout.find("{")
+    end = raw_stdout.rfind("}")
+    if start == -1 or end == -1 or end <= start:
+        raise ValueError("未在 agy 输出中找到有效 JSON")
+    payload = json.loads(raw_stdout[start : end + 1])
+    if payload.get("status") != "SUCCESS":
+        raise ValueError(f"agy 返回状态异常: {payload.get('status')}")
+
+    groups = payload.get("command", {}).get("data", {}).get("groups", [])
+    buckets_by_id: dict[str, dict] = {}
+    for g in groups:
+        for b in g.get("buckets", []):
+            bid = b.get("id")
+            if bid:
+                buckets_by_id[bid] = b
+
+    def extract(bid: str) -> tuple[int, int | None]:
+        b = buckets_by_id.get(bid)
+        if not b:
+            return 100, None
+        frac = b.get("remaining_fraction")
+        pct = round(max(0.0, min(1.0, float(frac))) * 100) if frac is not None else 100
+        reset_ms = parse_iso_to_ms(b.get("reset_time"))
+        return pct, reset_ms
+
+    g_w_pct, g_w_reset = extract("gemini-weekly")
+    g_5_pct, g_5_reset = extract("gemini-5h")
+    tp_w_pct, tp_w_reset = extract("3p-weekly")
+    tp_5_pct, tp_5_reset = extract("3p-5h")
+
+    return {
+        "weeklyPct": g_w_pct,
+        "weeklyResetAt": g_w_reset,
+        "fiveHourPct": g_5_pct,
+        "fiveHourResetAt": g_5_reset,
+        "thirdPartyWeeklyPct": tp_w_pct,
+        "thirdPartyWeeklyResetAt": tp_w_reset,
+        "thirdPartyFiveHourPct": tp_5_pct,
+        "thirdPartyFiveHourResetAt": tp_5_reset,
+    }
+
+
+def fetch_current_agy_email() -> str | None:
+    agy_exe = find_agy_exe()
+    if not agy_exe:
+        return None
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        proc = subprocess.run(
+            [agy_exe, "login", "--status"],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=creationflags,
+        )
+        if proc.returncode != 0:
+            return None
+        output = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        match = re.search(r"Signed in as\s+([^\s()]+@[^\s()]+)", output, re.IGNORECASE)
+        return match.group(1).strip() if match else None
+    except Exception:
+        return None
+
+
+def fetch_current_agy_usage() -> dict:
+    agy_exe = find_agy_exe()
+    if not agy_exe:
+        return {
+            "ok": False,
+            "available": False,
+            "error": "未找到官方 agy.exe，请先安装 Antigravity CLI。",
+        }
+
+    email = fetch_current_agy_email()
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        proc = subprocess.run(
+            [agy_exe, "usage", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=25,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=creationflags,
+        )
+        if proc.returncode != 0:
+            err_msg = (proc.stderr or proc.stdout or "agy usage 执行失败").strip()
+            return {"ok": False, "available": True, "email": email, "error": err_msg}
+
+        parsed = parse_agy_usage_payload(proc.stdout)
+        return {"ok": True, "available": True, "email": email, "quota": parsed}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "available": True, "email": email, "error": "调用 agy usage 超时，请重试。"}
+    except Exception as exc:
+        return {"ok": False, "available": True, "email": email, "error": str(exc)}
+
+
+# ==================== Codex (身份识别 + 实时查额 + 本地 auth.json 暂存切号) ====================
+
+
+def get_codex_auth_path() -> Path:
+    return Path.home() / ".codex" / "auth.json"
+
+
+def decode_jwt_payload(jwt_str: str) -> dict:
+    parts = jwt_str.split(".")
+    if len(parts) < 2:
+        return {}
+    payload_b64 = parts[1]
+    pad = "=" * (-len(payload_b64) % 4)
+    try:
+        raw = base64.urlsafe_b64decode(payload_b64 + pad)
+        return json.loads(raw.decode("utf-8", errors="replace"))
+    except Exception:
+        return {}
+
+
+def parse_codex_plan_label(plan_type: str | None) -> str:
+    if not plan_type:
+        return "ChatGPT"
+    mapping = {
+        "plus": "ChatGPT Plus",
+        "pro": "ChatGPT Pro",
+        "team": "ChatGPT Team",
+        "enterprise": "ChatGPT Enterprise",
+        "edu": "ChatGPT Edu",
+        "free": "ChatGPT Free",
+    }
+    return mapping.get(plan_type.strip().lower(), plan_type.strip())
+
+
+def extract_codex_identity(auth: dict) -> dict | None:
+    tokens = auth.get("tokens") if isinstance(auth, dict) else None
+    if not isinstance(tokens, dict):
+        return None
+    access_token = tokens.get("access_token")
+    if not access_token:
+        return None
+    id_token = tokens.get("id_token") or ""
+    claims = decode_jwt_payload(id_token) if id_token else {}
+    auth_claims = claims.get("https://api.openai.com/auth") or {}
+
+    sub = (claims.get("sub") or "").strip()
+    email = (claims.get("email") or "").strip()
+    account_id = (
+        tokens.get("account_id")
+        or auth_claims.get("chatgpt_account_id")
+        or ""
+    ).strip()
+    plan_raw = auth_claims.get("chatgpt_plan_type") or ""
+    tier = parse_codex_plan_label(plan_raw)
+
+    key = f"{sub}:{account_id}" if sub else (f"acc:{account_id}" if account_id else f"email:{email}")
+    if not key or key.endswith(":"):
+        key = key.rstrip(":") or f"codex-{abs(hash(access_token)) % 1000000}"
+
+    return {
+        "id": key,
+        "email": email or account_id or "OpenAI Codex",
+        "accountId": account_id,
+        "accessToken": access_token,
+        "tier": tier,
+    }
+
+
+def load_codex_stash() -> dict:
+    if not CODEX_STASH_FILE.exists():
+        return {"version": 1, "entries": {}}
+    try:
+        with CODEX_STASH_FILE.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+            if isinstance(data, dict) and isinstance(data.get("entries"), dict):
+                return data
+    except Exception:
+        pass
+    return {"version": 1, "entries": {}}
+
+
+def _chmod_owner_only(path: Path) -> None:
+    if os.name != "nt":
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+
+
+def save_codex_stash(stash: dict) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = CODEX_STASH_FILE.with_suffix(".json.tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        json.dump(stash, f, ensure_ascii=False, indent=2)
+    _chmod_owner_only(tmp)
+    tmp.replace(CODEX_STASH_FILE)
+    _chmod_owner_only(CODEX_STASH_FILE)
+
+
+def read_live_codex_auth() -> dict | None:
+    path = get_codex_auth_path()
+    if not path.exists():
+        return None
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def write_live_codex_auth(auth_obj: dict) -> None:
+    path = get_codex_auth_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        json.dump(auth_obj, f, ensure_ascii=False, indent=2)
+    _chmod_owner_only(tmp)
+    tmp.replace(path)
+    _chmod_owner_only(path)
+
+
+def stash_live_codex_auth() -> dict | None:
+    """将当前 ~/.codex/auth.json 安全暂存到本机 data/codex-stash.json，并返回解析后的身份信息。"""
+    auth = read_live_codex_auth()
+    if not auth:
+        return None
+    ident = extract_codex_identity(auth)
+    if not ident:
+        return None
+    stash = load_codex_stash()
+    stash["entries"][ident["id"]] = {
+        "email": ident["email"],
+        "accountId": ident["accountId"],
+        "tier": ident["tier"],
+        "savedAt": int(time.time() * 1000),
+        "auth": auth,
+    }
+    save_codex_stash(stash)
+    return ident
+
+
+def read_codex_session_fallback() -> dict | None:
+    """回退方案：纯本地只读扫描 ~/.codex/sessions/**/*.jsonl 中最近一条 rate_limits。"""
+    sessions_dir = Path.home() / ".codex" / "sessions"
+    if not sessions_dir.exists():
+        return None
+    jsonl_files = sorted(
+        sessions_dir.rglob("*.jsonl"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )[:6]
+    for path in jsonl_files:
+        try:
+            with path.open("r", encoding="utf-8", errors="replace") as f:
+                lines = f.readlines()
+            for line in reversed(lines):
+                if '"rate_limits":{' not in line:
+                    continue
+                obj = json.loads(line)
+                rl = obj.get("payload", {}).get("rate_limits")
+                if not isinstance(rl, dict):
+                    continue
+                primary = rl.get("primary") or {}
+                secondary = rl.get("secondary") or {}
+
+                def to_rem(b: dict) -> tuple[int, int | None]:
+                    used = b.get("used_percent")
+                    if used is None:
+                        return 100, None
+                    rem = round(max(0.0, min(100.0, 100.0 - float(used))))
+                    resets = b.get("resets_at")
+                    reset_ms = int(float(resets) * 1000) if (resets and float(used) > 0) else None
+                    return rem, reset_ms
+
+                f_pct, f_reset = to_rem(primary)
+                w_pct, w_reset = to_rem(secondary)
+                return {
+                    "fiveHourPct": f_pct,
+                    "fiveHourResetAt": f_reset,
+                    "weeklyPct": w_pct,
+                    "weeklyResetAt": w_reset,
+                    "expired": False,
+                }
+        except Exception:
+            continue
+    return None
+
+
+def query_codex_wham_usage(access_token: str, account_id: str | None) -> dict:
+    """调用与 Codex CLI 相同的 wham/usage 实时额度端点。"""
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "User-Agent": "codex-cli",
+        "Accept": "application/json",
+    }
+    if account_id:
+        headers["ChatGPT-Account-Id"] = account_id
+
+    req = urllib.request.Request(
+        "https://chatgpt.com/backend-api/wham/usage",
+        headers=headers,
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            return {"ok": False, "expired": True, "error": f"凭据已过期 (HTTP {e.code})"}
+        return {"ok": False, "expired": False, "error": f"接口返回 HTTP {e.code}"}
+    except Exception as exc:
+        return {"ok": False, "expired": False, "error": f"网络错误: {exc}"}
+
+    rl = body.get("rate_limit") or {}
+    windows = [w for w in (rl.get("primary_window"), rl.get("secondary_window")) if isinstance(w, dict)]
+
+    five_pct, five_reset = 100, None
+    week_pct, week_reset = 100, None
+    for w in windows:
+        used = w.get("used_percent")
+        if used is None:
+            continue
+        rem = round(max(0.0, min(100.0, 100.0 - float(used))))
+        reset_at = w.get("reset_at")
+        reset_ms = int(float(reset_at) * 1000) if (reset_at and float(used) > 0) else None
+        secs = int(w.get("limit_window_seconds") or 0)
+        if secs <= 86400:
+            five_pct, five_reset = rem, reset_ms
+        else:
+            week_pct, week_reset = rem, reset_ms
+
+    plan_label = parse_codex_plan_label(body.get("plan_type")) if body.get("plan_type") else None
+    return {
+        "ok": True,
+        "expired": False,
+        "planLabel": plan_label,
+        "quota": {
+            "fiveHourPct": five_pct,
+            "fiveHourResetAt": five_reset,
+            "weeklyPct": week_pct,
+            "weeklyResetAt": week_reset,
+        },
+    }
+
+
+def sync_codex_accounts() -> dict:
+    """收录当前 ~/.codex/auth.json 并实时查询所有已暂存 Codex 账号的额度。"""
+    live_ident = stash_live_codex_auth()
+    live_id = live_ident["id"] if live_ident else None
+
+    stash = load_codex_stash()
+    entries = stash.get("entries", {})
+    if not entries:
+        return {"ok": False, "accounts": [], "error": "未检测到已登录的 Codex 账号（~/.codex/auth.json 不存在）"}
+
+    data = load_data()
+    existing_by_id = {a.get("id"): a for a in data.get("codexAccounts", []) if isinstance(a, dict)}
+    now_ms = int(time.time() * 1000)
+    updated_list = []
+
+    for cid, entry in entries.items():
+        auth_obj = entry.get("auth") or {}
+        ident = extract_codex_identity(auth_obj)
+        prev = existing_by_id.get(cid, {})
+
+        acc = {
+            "id": cid,
+            "email": (ident["email"] if ident else entry.get("email")) or "OpenAI Codex",
+            "tier": prev.get("tier") or (ident["tier"] if ident else entry.get("tier")) or "ChatGPT Plus",
+            "notes": prev.get("notes", ""),
+            "active": cid == live_id,
+            "fiveHourPct": prev.get("fiveHourPct", 100),
+            "fiveHourResetAt": prev.get("fiveHourResetAt"),
+            "weeklyPct": prev.get("weeklyPct", 100),
+            "weeklyResetAt": prev.get("weeklyResetAt"),
+            "lastRecordedAt": prev.get("lastRecordedAt"),
+            "expired": False,
+        }
+
+        if ident:
+            res = query_codex_wham_usage(ident["accessToken"], ident["accountId"])
+            if res.get("ok"):
+                acc.update(res["quota"])
+                acc["lastRecordedAt"] = now_ms
+                acc["expired"] = False
+                if res.get("planLabel") and not prev.get("tierCustomized"):
+                    acc["tier"] = res["planLabel"]
+            elif res.get("expired"):
+                acc["expired"] = True
+            elif cid == live_id:
+                # 当前活跃号网络失败时回退读取本地会话日志
+                fb = read_codex_session_fallback()
+                if fb:
+                    acc.update(fb)
+                    acc["lastRecordedAt"] = now_ms
+
+        updated_list.append(acc)
+
+    # 当前号排在最前面
+    updated_list.sort(key=lambda x: (0 if x.get("active") else 1, x.get("email", "")))
+    data["codexAccounts"] = updated_list
+    save_data(data)
+    return {"ok": True, "liveId": live_id, "accounts": updated_list}
+
+
+def switch_codex_account(target_id: str) -> dict:
+    """将目标暂存账号写入 ~/.codex/auth.json（切换前先回存当前登录，防丢新刷新 Token）。"""
+    stash_live_codex_auth()
+    stash = load_codex_stash()
+    entry = stash.get("entries", {}).get(target_id)
+    if not entry or not isinstance(entry.get("auth"), dict):
+        return {"ok": False, "error": "本地暂存中未找到该 Codex 账号凭据，请先重新登录后同步。"}
+
+    write_live_codex_auth(entry["auth"])
+
+    data = load_data()
+    for acc in data.get("codexAccounts", []):
+        acc["active"] = acc.get("id") == target_id
+    save_data(data)
+    return {"ok": True, "activeId": target_id, "email": entry.get("email", "")}
+
+
+def delete_codex_account(target_id: str) -> dict:
+    stash = load_codex_stash()
+    if target_id in stash.get("entries", {}):
+        del stash["entries"][target_id]
+        save_codex_stash(stash)
+    data = load_data()
+    data["codexAccounts"] = [a for a in data.get("codexAccounts", []) if a.get("id") != target_id]
+    save_data(data)
+    return {"ok": True}
+
+
+# ==================== 本地持久化与 HTTP 服务 ====================
+
+
+def ensure_data_file() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if not DATA_FILE.exists():
+        save_data({
+            "version": 1,
+            "updatedAt": int(time.time() * 1000),
+            "accounts": [],
+            "codexAccounts": [],
+        })
+
+
+def load_data() -> dict:
+    ensure_data_file()
+    with DATA_FILE.open("r", encoding="utf-8") as f:
+        data = json.load(f)
+    if "codexAccounts" not in data or not isinstance(data.get("codexAccounts"), list):
+        data["codexAccounts"] = []
+    return data
+
+
+def save_data(payload: dict) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    payload["updatedAt"] = int(time.time() * 1000)
+    tmp_file = DATA_FILE.with_suffix(".json.tmp")
+    with tmp_file.open("w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    tmp_file.replace(DATA_FILE)
+
+
+class QuotaHandler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args) -> None:
+        pass
+
+    def _send_json(self, status: int, body: dict) -> None:
+        encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(encoded)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(encoded)
+
+    def _send_html(self, path: Path) -> None:
+        if not path.exists():
+            self.send_error(HTTPStatus.NOT_FOUND, "index.html not found")
+            return
+        content = path.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(content)
+
+    def _read_json_body(self) -> dict:
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length) if length > 0 else b"{}"
+        return json.loads(raw.decode("utf-8"))
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        if parsed.path in ("/", "/index.html"):
+            self._send_html(INDEX_FILE)
+        elif parsed.path == "/assets/antigravity.svg":
+            svg_path = BASE_DIR / "assets" / "antigravity.svg"
+            if not svg_path.exists():
+                self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
+                return
+            content = svg_path.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            self.wfile.write(content)
+        elif parsed.path == "/api/accounts":
+            try:
+                self._send_json(HTTPStatus.OK, load_data())
+            except Exception as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
+        elif parsed.path == "/api/agy-status":
+            agy_exe = find_agy_exe()
+            email = fetch_current_agy_email() if agy_exe else None
+            self._send_json(HTTPStatus.OK, {"available": bool(agy_exe), "email": email})
+        else:
+            self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
+
+    def _is_local_origin(self) -> bool:
+        origin = (self.headers.get("Origin") or "").strip()
+        if not origin:
+            return True
+        parsed = urlparse(origin)
+        return parsed.hostname in ("127.0.0.1", "localhost")
+
+    def do_POST(self) -> None:
+        if not self._is_local_origin():
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Cross-origin POST blocked"})
+            return
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/accounts":
+            try:
+                payload = self._read_json_body()
+                if not isinstance(payload, dict) or not isinstance(payload.get("accounts"), list):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid payload format"})
+                    return
+                save_data(payload)
+                self._send_json(HTTPStatus.OK, {"ok": True, "updatedAt": payload["updatedAt"]})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+        elif parsed.path == "/api/agy-sync":
+            self._send_json(HTTPStatus.OK, fetch_current_agy_usage())
+        elif parsed.path == "/api/codex-sync":
+            self._send_json(HTTPStatus.OK, sync_codex_accounts())
+        elif parsed.path == "/api/codex-switch":
+            try:
+                body = self._read_json_body()
+                tid = str(body.get("id") or "").strip()
+                if not tid:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Missing id"})
+                    return
+                self._send_json(HTTPStatus.OK, switch_codex_account(tid))
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+        elif parsed.path == "/api/codex-delete":
+            try:
+                body = self._read_json_body()
+                tid = str(body.get("id") or "").strip()
+                if not tid:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Missing id"})
+                    return
+                self._send_json(HTTPStatus.OK, delete_codex_account(tid))
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+        else:
+            self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
+
+
+def pick_port(preferred: int) -> int:
+    for port in [preferred] + list(range(preferred + 1, preferred + 20)):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            try:
+                sock.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    return 0
+
+
+def is_already_running(port: int) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/agy-status", timeout=0.6) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def main() -> None:
+    ensure_data_file()
+    no_browser = "--no-browser" in sys.argv
+    if is_already_running(DEFAULT_PORT):
+        url = f"http://127.0.0.1:{DEFAULT_PORT}"
+        print(f"看板已在运行，直接打开: {url}")
+        if not no_browser:
+            webbrowser.open(url)
+        return
+
+    port = pick_port(DEFAULT_PORT)
+    server = ThreadingHTTPServer(("127.0.0.1", port), QuotaHandler)
+    actual_port = server.server_address[1]
+    url = f"http://127.0.0.1:{actual_port}"
+
+    print("=" * 56)
+    print("  Antigravity & Codex 多账号额度看板")
+    print(f"  访问地址: {url}")
+    print(f"  本地数据: {DATA_FILE}")
+    print("  按 Ctrl+C 停止服务")
+    print("=" * 56)
+
+    if not no_browser:
+        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n已停止服务。")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
