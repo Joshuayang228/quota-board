@@ -973,7 +973,7 @@
           <div class="setting-row">
             <div>
               <div class="setting-row-title">满血恢复通知</div>
-              <div class="setting-row-desc">冷却倒计时归零时发送浏览器桌面通知</div>
+              <div class="setting-row-desc">冷却倒计时归零时发送系统桌面通知</div>
             </div>
             <button class="switch-btn" id="notifySwitch" role="switch" aria-checked="false" aria-label="满血恢复通知" type="button"></button>
           </div>
@@ -1111,7 +1111,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.0", changelog: [] };
+    let appInfo = { version: "0.3.1", changelog: [] };
     let latestUpdateInfo = null;
     const savedTab = localStorage.getItem(TAB_KEY);
     let activeTab = ["current", "agy", "codex"].includes(savedTab) ? savedTab : "current";
@@ -1147,6 +1147,19 @@
 
     document.getElementById("notifySwitch").addEventListener("click", async () => {
       if (!notifyEnabled) {
+        if (isTauriEnv()) {
+          notifyEnabled = true;
+          localStorage.setItem(NOTIFY_KEY, "true");
+          updateNotifySwitchUI();
+          showToast("已开启满血恢复系统通知");
+          window.__TAURI__.core
+            .invoke("send_notification", {
+              title: "Quota Board",
+              body: "满血恢复通知已开启，冷却归零时将提醒您。",
+            })
+            .catch(() => {});
+          return;
+        }
         if (!("Notification" in window)) {
           showToast("当前浏览器不支持桌面通知");
           return;
@@ -1175,8 +1188,19 @@
       );
     }
 
+    function dispatchDesktopNotification(title, body) {
+      if (isTauriEnv()) {
+        window.__TAURI__.core.invoke("send_notification", { title, body }).catch(() => {});
+        return;
+      }
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification(title, { body });
+      }
+    }
+
     function checkRecoveryNotifications(now) {
-      if (!notifyEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
+      if (!notifyEnabled) return;
+      if (!isTauriEnv() && (!("Notification" in window) || Notification.permission !== "granted")) return;
       const all = [
         ...(state.accounts || []).map((a) => ({ acc: a, svc: "Antigravity" })),
         ...(state.codexAccounts || []).map((a) => ({ acc: a, svc: "Codex" })),
@@ -1191,9 +1215,7 @@
           const nid = `${acc.id}:${key}:${resetAt}`;
           if (diff >= 0 && diff < 5000 && !notifiedKeys.has(nid)) {
             notifiedKeys.add(nid);
-            new Notification(`${svc} 额度已满血恢复`, {
-              body: `${displayTitle(acc)} · ${label}已刷新`,
-            });
+            dispatchDesktopNotification(`${svc} 额度已满血恢复`, `${displayTitle(acc)} · ${label}已刷新`);
           }
         });
       });

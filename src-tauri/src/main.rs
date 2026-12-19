@@ -10,6 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, WindowEvent};
+use tauri_plugin_notification::NotificationExt;
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const GITHUB_REPO: &str = "Joshuayang228/quota-board";
@@ -166,11 +167,21 @@ async fn run_hidden_command(exe: &Path, args: &[&str], timeout_secs: u64) -> Res
     cmd.args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
+        .stderr(std::process::Stdio::piped())
+        .env("AGY_CLI_DISABLE_AUTO_UPDATE", "true");
 
     #[cfg(windows)]
     {
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        cmd.env("NoDefaultCurrentDirectoryInExePath", "1");
+        if exe
+            .extension()
+            .and_then(std::ffi::OsStr::to_str)
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+        {
+            // 防止 agy 经 PATH 拉起外部控制台子进程闪黑框
+            cmd.env("PATH", "");
+        }
     }
 
     let output = tokio::time::timeout(Duration::from_secs(timeout_secs), cmd.output())
@@ -721,6 +732,14 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.1",
+                "date": "2026-12-19",
+                "items": [
+                    "修复 Tauri 桌面端开启满血恢复通知提示「未授予浏览器通知权限」的问题，改用原生系统通知",
+                    "隔离 Windows 后台 agy.exe 子进程环境并禁用自动更新，修复点击同步时偶发黑框闪烁"
+                ]
+            },
+            {
                 "version": "0.3.0",
                 "date": "2026-12-19",
                 "items": [
@@ -830,6 +849,16 @@ async fn check_update() -> Value {
 }
 
 #[tauri::command]
+fn send_notification(app: tauri::AppHandle, title: String, body: String) -> Result<(), String> {
+    app.notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err("仅允许打开 HTTP/HTTPS 链接".into());
@@ -840,6 +869,7 @@ fn open_external(url: String) -> Result<(), String> {
 fn main() {
     let _ = Map::new(); // keep import clean if needed
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let show_i = MenuItem::with_id(app, "show", "打开 Quota Board", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
@@ -897,6 +927,7 @@ fn main() {
             delete_codex,
             get_app_info,
             check_update,
+            send_notification,
             open_external
         ])
         .run(tauri::generate_context!())
