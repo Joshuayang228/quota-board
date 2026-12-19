@@ -4,13 +4,13 @@ English | [简体中文](README.md)
 
 A calm, local-first multi-account AI quota dashboard for tracking **Google Antigravity** and **OpenAI Codex** 5-hour / weekly remaining quotas and live per-second reset countdowns.
 
-![Quota Board Porcelain Blue Light Theme - All View](docs/screenshots/all-light.png)
+![Quota Board All Accounts and Status Filters](docs/screenshots/all-light.png)
 
 ## Screenshots
 
-| Yao Stone Dark · Codex One-Click Switch | Porcelain Blue Light · Current Focus View |
+| Codex Live Quotas & One-Click Switch | Current Active Focus View |
 |---|---|
-| ![Codex Yao Stone Dark Theme](docs/screenshots/codex-dark.png) | ![Current Active Focus View](docs/screenshots/current-light.png) |
+| ![Codex Live Quotas and One-Click Switch](docs/screenshots/codex-dark.png) | ![Current Active Focus View](docs/screenshots/current-light.png) |
 
 ## Features
 
@@ -24,7 +24,7 @@ A calm, local-first multi-account AI quota dashboard for tracking **Google Antig
   - Minimizes cleanly to the system tray;
   - Optional desktop notifications when a cooling-down account reaches 100%;
   - One-click signed in-app updates;
-  - Four built-in light and dark themes (Porcelain Blue, Yao Stone, Song Smoke, Deep Plum).
+  - Light and dark appearance support.
 
 ## Security & Design Boundaries
 

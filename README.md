@@ -4,16 +4,16 @@
 
 一个安静、克制的本地多账号 AI 额度看板，用于同时查看 **Google Antigravity** 与 **OpenAI Codex** 的 5 小时 / 每周剩余额度与秒级刷新倒计时。
 
-![Quota Board 瓷青浅色主题 · 全部视图](docs/screenshots/all-light.png)
+![Quota Board 全部账号与状态筛选](docs/screenshots/all-light.png)
 
 > **为什么做这个？**  
 > 手里有多个 Antigravity / Codex 账号时，既不想装有封号风险的第三方反代或账户池，也不想为了看哪个号还有额度来回退出重登。打开 Quota Board，3 秒看清哪个号满血、哪个在冷却、还要等多久刷新。
 
 ## 界面预览
 
-| 曜石深色 · Codex 一键切换 | 瓷青浅色 · 当前使用聚焦 |
+| Codex 实时查额与一键切换 | 当前使用 · 只看主力账号 |
 |---|---|
-| ![Codex 曜石深色主题](docs/screenshots/codex-dark.png) | ![当前使用聚焦视图](docs/screenshots/current-light.png) |
+| ![Codex 实时查额与一键切换](docs/screenshots/codex-dark.png) | ![当前使用聚焦视图](docs/screenshots/current-light.png) |
 
 ## 核心功能
 
@@ -27,7 +27,7 @@
   - 关闭窗口自动收进系统托盘，单击随时唤起；
   - 可开启**满血恢复通知**，冷却归零自动弹窗提醒；
   - 有新版本时支持**应用内一键更新**，自动下载校验并重启；
-  - 内置瓷青、曜石、松烟、绛紫四套浅/深色主题。
+  - 支持浅色与深色外观切换。
 
 ## 安全边界与设计取舍
 
