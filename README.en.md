@@ -2,17 +2,28 @@
 
 English | [简体中文](README.md)
 
-A calm, restrained, **zero-dependency** local multi-account quota dashboard for **Google Antigravity** and **OpenAI Codex**, showing 5-hour / weekly remaining quotas and live per-second reset countdowns.
+A calm, restrained, **local-first** multi-account AI quota dashboard (**Tauri 2 native desktop app**, with an optional zero-dependency Python fallback) for tracking **Google Antigravity** and **OpenAI Codex** 5-hour / weekly quotas and live per-second reset countdowns.
 
-Requires only **Python 3.9+** (standard library only, no `npm install` or `pip install`).
+![Quota Board Porcelain Blue Light Theme - All View](docs/screenshots/all-light.png)
+
+## Screenshots
+
+| Yao Stone Dark · Codex One-Click Switch | Porcelain Blue Light · Current Focus View |
+|---|---|
+| ![Codex Yao Stone Dark Theme](docs/screenshots/codex-dark.png) | ![Current Active Focus View](docs/screenshots/current-light.png) |
 
 ## Highlights
 
-- **Focused 3-Tab Layout**:
-  - **Current**: Shows only your active Antigravity and Codex accounts at a glance;
-  - **Antigravity**: Equal-weight list of all tracked Antigravity accounts, sorted with active first and highest 5-hour quota next;
-  - **Codex**: Real-time quota check across all stashed Codex accounts with one-click local switching.
-- **Recovery Notifications**: Optional browser desktop notifications (in **Settings**) when a cooling-down quota reaches 100%.
+- **Native Desktop App (Tauri 2)**:
+  - Compact native installers with zero Python dependency and **system tray** support (closing minimizes to tray; click tray icon to restore);
+  - **Signed In-App Auto-Updater** (`tauri-plugin-updater`): check for updates, download with live progress, verify signatures, and silently install & restart right inside the app.
+- **Left Sidebar Scope + Right Inline Health Filter**:
+  - Clean single sidebar for 4 scope views: **Current**, **All**, **Antigravity**, and **Codex**;
+  - Inline status filter strip dynamically follows the active view: **Abundant (≥50%) / Usable (20%–49%) / Critical (1%–19%) / Cooling / Issue**; responsive 1 / 2 / 3-column grid on wide screens, collapsing cleanly on narrow widths.
+- **Bottleneck Health Sorting & Readable Countdowns**:
+  - Combines 5-hour and weekly limits so accounts with `100%` 5-hour quota but `2%` weekly quota are ranked accurately;
+  - Clear human-readable countdowns updated every second; automatically infers Antigravity `Free` accounts without guessing missing buckets.
+- **Native Recovery Notifications**: Optional OS desktop alerts in **Settings** when a cooling-down quota refreshes to 100%.
 - **4 Semantic Themes**: Porcelain Blue (light default), Yao Stone (dark), Song Smoke (light), Deep Plum (dark).
 - **Demo Mode**: Run `python server.py --demo` to preview with anonymized sample data without touching local files.
 
@@ -31,12 +42,17 @@ Because Google Antigravity and OpenAI Codex have very different enforcement poli
 ### 2. Why Codex Supports Real-Time Quota & One-Click Switching
 - OpenAI Codex stores local auth in `~/.codex/auth.json`.
 - Clicking **Sync** queries `wham/usage` for all stashed Codex accounts (falling back to read-only `~/.codex/sessions/` local logs if offline).
-- Switching automatically saves your current `~/.codex/auth.json` back into local `data/codex-stash.json` (`0600` on Unix, git-ignored, never uploaded) before swapping. Restart the Codex desktop app or open a new terminal to pick up the switched account.
+- Switching automatically saves your current `~/.codex/auth.json` back into local `codex-stash.json` (`0600` on Unix, never uploaded) before swapping. Restart the Codex desktop app or open a new terminal to pick up the switched account.
 
 ## Quick Start
 
-### Prerequisites
-- **Python 3.9+**
+### 1. Download Native App (Recommended)
+Download the signed desktop installer from [GitHub Releases](https://github.com/Joshuayang228/quota-board/releases):
+- **Windows**: `.exe` (NSIS, supports one-click in-app auto-updates) or `.msi`
+- **macOS (Apple Silicon)**: `.dmg`
+- **Linux**: `.AppImage` / `.deb` / `.rpm`
+
+### 2. Prerequisites
 - **For Antigravity**: Install the official Antigravity CLI (`agy`), which automatically shares your Antigravity desktop login:
   - **Windows (PowerShell)**:
     ```powershell
@@ -48,19 +64,18 @@ Because Google Antigravity and OpenAI Codex have very different enforcement poli
     ```
 - **For Codex**: Sign in via the **Codex desktop app** or `codex login` in terminal.
 
-### Run
-- **Native Desktop App (Tauri 2, with system tray)**: Download from [Releases](https://github.com/Joshuayang228/quota-board/releases) for Windows (`.msi`/`.exe`), macOS (`.dmg`), or Linux (`.AppImage`/`.deb`);
-- **From source (Windows)**: Double-click `启动看板.bat` or run `python server.py`
-- **From source (macOS / Linux)**:
-  ```bash
-  chmod +x start.sh && ./start.sh
-  ```
-- **Preview Demo Mode**:
-  ```bash
-  python server.py --demo
-  ```
+### 3. Optional: Run from Source (Python 3.9+, Zero Dependencies)
+```bash
+# Windows: double-click 启动看板.bat, or:
+python server.py
 
-Opens `http://127.0.0.1:18765` automatically (loopback-only, with same-origin checks on all `POST` endpoints).
+# macOS / Linux:
+chmod +x start.sh && ./start.sh
+
+# Preview Demo Mode (anonymized data):
+python server.py --demo
+```
+Listens on `http://127.0.0.1:18765` only (loopback-only with same-origin checks on all `POST` endpoints).
 
 ## Disclaimer
 
