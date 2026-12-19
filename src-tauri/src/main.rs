@@ -740,6 +740,15 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.3",
+                "date": "2026-12-19",
+                "items": [
+                    "新增「全部」页签：跨 Antigravity 与 Codex 统一按「可用 / 冷却中·耗尽 / 异常·未同步」分组展示",
+                    "升级木桶瓶颈排序算法：综合 5 小时与每周额度打分，周额度耗尽或偏低不再被误判为满血；冷却组按最快恢复时间排序",
+                    "宽屏与全屏自动切换 2 列 / 3 列布局，一屏总览更多账号"
+                ]
+            },
+            {
                 "version": "0.3.2",
                 "date": "2026-12-19",
                 "items": [

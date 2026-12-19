@@ -157,6 +157,15 @@
       max-width: 720px;
       margin: 0 auto;
       padding: 36px 24px 64px;
+      transition: max-width var(--motion-normal) var(--motion-ease);
+    }
+
+    @media (min-width: 1040px) {
+      .page-shell { max-width: 1160px; }
+    }
+
+    @media (min-width: 1560px) {
+      .page-shell { max-width: 1520px; }
     }
 
     /* 页头：左侧分段 Tab，右侧同步与外观 */
@@ -580,11 +589,68 @@
       margin-top: 12px;
     }
 
-    /* 平等账号单列列表 */
+    /* 平等账号响应式网格：默认单列，宽屏/全屏两列，超宽屏三列 */
     .account-stack {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    @media (min-width: 1040px) {
+      .account-stack {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+    }
+
+    @media (min-width: 1560px) {
+      .account-stack:not(.is-current-tab) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .account-stack > .empty-surface {
+      grid-column: 1 / -1;
+    }
+
+    .group-section {
+      grid-column: 1 / -1;
       display: flex;
       flex-direction: column;
+      gap: 12px;
+    }
+
+    .group-section + .group-section {
+      margin-top: 12px;
+    }
+
+    .group-heading {
+      font-size: var(--type-caption);
+      font-weight: 500;
+      color: var(--text-muted);
+      margin: 0 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .group-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 14px;
+    }
+
+    @media (min-width: 1040px) {
+      .group-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+    }
+
+    @media (min-width: 1560px) {
+      .group-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
     }
 
     .account-card {
@@ -925,6 +991,9 @@
         <button class="tab-btn" role="tab" id="tabCurrent" data-tab="current" aria-selected="true" type="button">
           当前使用
         </button>
+        <button class="tab-btn" role="tab" id="tabAll" data-tab="all" aria-selected="false" type="button">
+          全部
+        </button>
         <button class="tab-btn" role="tab" id="tabAgy" data-tab="agy" aria-selected="false" type="button">
           <img class="brand-logo" src="/assets/antigravity.svg" alt="" aria-hidden="true" />
           Antigravity
@@ -1111,10 +1180,10 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.2", changelog: [] };
+    let appInfo = { version: "0.3.3", changelog: [] };
     let latestUpdateInfo = null;
     const savedTab = localStorage.getItem(TAB_KEY);
-    let activeTab = ["current", "agy", "codex"].includes(savedTab) ? savedTab : "current";
+    let activeTab = ["current", "all", "agy", "codex"].includes(savedTab) ? savedTab : "current";
     let notifyEnabled = localStorage.getItem(NOTIFY_KEY) === "true";
     const notifiedKeys = new Set();
     let isSyncing = false;
@@ -1222,7 +1291,7 @@
     }
 
     function setActiveTab(tab) {
-      activeTab = ["current", "agy", "codex"].includes(tab) ? tab : "current";
+      activeTab = ["current", "all", "agy", "codex"].includes(tab) ? tab : "current";
       localStorage.setItem(TAB_KEY, activeTab);
       document.querySelectorAll(".tab-btn").forEach((btn) => {
         btn.setAttribute("aria-selected", btn.dataset.tab === activeTab ? "true" : "false");
@@ -1414,6 +1483,9 @@
           wPct: Number.isFinite(acc.weeklyPct) ? acc.weeklyPct : null,
           wRemainMs: 0, wRecovered: false,
           tpFPct: null, tpWPct: null,
+          group: "issue",
+          usableScore: -1,
+          effectiveWaitMs: Number.MAX_SAFE_INTEGER,
           toneClass: "tone-danger",
           statusText: "凭据过期",
         };
@@ -1426,6 +1498,9 @@
           fPct: null, fRemainMs: 0, fRecovered: false,
           wPct: null, wRemainMs: 0, wRecovered: false,
           tpFPct: null, tpWPct: null,
+          group: "issue",
+          usableScore: -1,
+          effectiveWaitMs: Number.MAX_SAFE_INTEGER,
           toneClass: "tone-muted",
           statusText: "未同步",
         };
@@ -1450,12 +1525,58 @@
       let tpWPct = Number.isFinite(acc.thirdPartyWeeklyPct) ? acc.thirdPartyWeeklyPct : null;
       if (tpWPct !== null && acc.thirdPartyWeeklyResetAt && now >= acc.thirdPartyWeeklyResetAt) tpWPct = 100;
 
+      // 木桶瓶颈算法：5 小时与每周同时约束真实可用度
+      const hasF = fPct !== null;
+      const hasW = wPct !== null;
+      const effF = hasF ? fPct : (hasW ? wPct : 0);
+      const effW = hasW ? wPct : (hasF ? fPct : 0);
+      const bottleneck = Math.min(effF, effW);
+      const usableScore = 0.7 * bottleneck + 0.3 * (0.4 * effF + 0.6 * effW);
+
+      const isWeeklyOut = hasW && wPct <= 0;
+      const isFiveHourOut = hasF && fPct <= 0;
+
+      let group = "usable";
       let toneClass = "tone-ok";
       let statusText = "正常";
-      if (wPct !== null && wPct <= 0) { toneClass = "tone-danger"; statusText = "周耗尽"; }
-      else if (fPct !== null && fPct <= 0) { toneClass = "tone-warn"; statusText = "冷却中"; }
+      let effectiveWaitMs = 0;
 
-      return { recorded: true, fPct, fRemainMs, fRecovered, wPct, wRemainMs, wRecovered, tpFPct, tpWPct, toneClass, statusText };
+      if (isWeeklyOut || isFiveHourOut) {
+        group = "cooling";
+        if (isWeeklyOut && isFiveHourOut) {
+          toneClass = "tone-danger";
+          statusText = "周耗尽";
+          effectiveWaitMs = Math.max(wRemainMs || Number.MAX_SAFE_INTEGER, fRemainMs || 0);
+        } else if (isWeeklyOut) {
+          toneClass = "tone-danger";
+          statusText = "周耗尽";
+          effectiveWaitMs = wRemainMs || Number.MAX_SAFE_INTEGER;
+        } else {
+          toneClass = "tone-warn";
+          statusText = "冷却中";
+          effectiveWaitMs = fRemainMs || Number.MAX_SAFE_INTEGER;
+        }
+      } else if (bottleneck < 15) {
+        toneClass = "tone-warn";
+        statusText = "偏低";
+      }
+
+      return {
+        recorded: true,
+        fPct, fRemainMs, fRecovered,
+        wPct, wRemainMs, wRecovered,
+        tpFPct, tpWPct,
+        group, usableScore, effectiveWaitMs,
+        toneClass, statusText,
+      };
+    }
+
+    function compareByHealth(qa, qb) {
+      const rank = { usable: 0, cooling: 1, issue: 2 };
+      if (rank[qa.group] !== rank[qb.group]) return rank[qa.group] - rank[qb.group];
+      if (qa.group === "usable") return qb.usableScore - qa.usableScore;
+      if (qa.group === "cooling") return qa.effectiveWaitMs - qb.effectiveWaitMs;
+      return 0;
     }
 
     function renderQuotaBlock(label, pct, remainMs, resetAt, recovered, recorded) {
@@ -1587,6 +1708,7 @@
     function render() {
       const now = Date.now();
       const stack = document.getElementById("accountStack");
+      stack.classList.toggle("is-current-tab", activeTab === "current");
       const agyList = Array.isArray(state.accounts) ? state.accounts : [];
       const codexList = Array.isArray(state.codexAccounts) ? state.codexAccounts : [];
 
@@ -1629,6 +1751,53 @@
         return;
       }
 
+      if (activeTab === "all") {
+        const combined = [
+          ...agyList.map((acc) => ({ acc, scope: "agy", q: getEffectiveQuota(acc, now) })),
+          ...codexList.map((acc) => ({ acc, scope: "codex", q: getEffectiveQuota(acc, now) })),
+        ];
+
+        if (!combined.length) {
+          stack.innerHTML = `
+            <div class="empty-surface">
+              <span>尚未同步任何账号</span>
+              <span class="empty-hint">登录 Antigravity 或 Codex 客户端后，点击下方按钮立即收录。</span>
+              <button class="action-btn variant-solid" type="button" onclick="syncCurrentTab()">立即同步</button>
+            </div>
+          `;
+          return;
+        }
+
+        const groups = [
+          {
+            key: "usable",
+            title: "可用",
+            items: combined.filter((x) => x.q.group === "usable").sort((a, b) => compareByHealth(a.q, b.q)),
+          },
+          {
+            key: "cooling",
+            title: "冷却中 / 耗尽",
+            items: combined.filter((x) => x.q.group === "cooling").sort((a, b) => compareByHealth(a.q, b.q)),
+          },
+          {
+            key: "issue",
+            title: "异常 / 未同步",
+            items: combined.filter((x) => x.q.group === "issue"),
+          },
+        ].filter((g) => g.items.length > 0);
+
+        stack.innerHTML = groups.map((g) => `
+          <section class="group-section">
+            <h2 class="group-heading">${g.title}（${g.items.length}）</h2>
+            <div class="group-grid">
+              ${g.items.map((x) => renderAccountCard(x.acc, x.scope, now, false)).join("")}
+            </div>
+          </section>
+        `).join("");
+        checkRecoveryNotifications(now);
+        return;
+      }
+
       const isCodex = activeTab === "codex";
       const rawList = isCodex ? codexList : agyList;
 
@@ -1648,9 +1817,7 @@
 
       const sorted = [...rawList].sort((a, b) => {
         if (a.active !== b.active) return a.active ? -1 : 1;
-        const qa = getEffectiveQuota(a, now);
-        const qb = getEffectiveQuota(b, now);
-        return (qb.fPct ?? -1) - (qa.fPct ?? -1);
+        return compareByHealth(getEffectiveQuota(a, now), getEffectiveQuota(b, now));
       });
 
       stack.innerHTML = sorted.map((acc) => renderAccountCard(acc, isCodex ? "codex" : "agy", now, false)).join("");
@@ -1695,8 +1862,8 @@
       bar.classList.add("active");
 
       try {
-        const doAgy = activeTab === "current" || activeTab === "agy";
-        const doCodex = activeTab === "current" || activeTab === "codex";
+        const doAgy = activeTab === "current" || activeTab === "all" || activeTab === "agy";
+        const doCodex = activeTab === "current" || activeTab === "all" || activeTab === "codex";
         const [agyRes, codexRes] = await Promise.all([
           doAgy ? callApi("sync_agy", {}, "/api/agy-sync", "POST").catch(() => null) : Promise.resolve(null),
           doCodex ? callApi("sync_codex", {}, "/api/codex-sync", "POST").catch(() => null) : Promise.resolve(null),
