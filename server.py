@@ -39,10 +39,19 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.9"
+APP_VERSION = "0.3.10"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.10",
+        "date": "2026-12-19",
+        "items": [
+            "倒计时改为直观中文「小时 / 分 / 秒」格式，数字 14px 深色加粗、单位 11px 轻灰",
+            "侧栏「当前使用」图标更换为极简仪表盘（Gauge）",
+            "20%–49% 健康分档更名为「可用」",
+        ],
+    },
     {
         "version": "0.3.9",
         "date": "2026-12-19",

@@ -1142,14 +1142,32 @@
       font-size: var(--type-caption);
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .timer-mono {
       font-family: var(--font-mono);
-      font-size: var(--type-caption);
+      font-size: var(--type-body);
       font-weight: 600;
-      color: var(--text-secondary);
+      color: var(--text-primary);
       font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+      white-space: nowrap;
+    }
+
+    .timer-part {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 1px;
+    }
+
+    .timer-unit {
+      font-family: var(--font-ui);
+      font-size: var(--type-meta);
+      font-weight: 400;
+      color: var(--text-muted);
     }
 
     .timer-recovered { color: var(--success); font-weight: 500; }
@@ -1344,7 +1362,7 @@
 
       <nav class="sidebar-nav" role="tablist" aria-label="视图切换">
         <button class="sidebar-nav-btn" role="tab" data-tab="current" aria-selected="true" type="button">
-          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg>
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
           <span class="nav-label">当前使用</span>
         </button>
         <button class="sidebar-nav-btn" role="tab" data-tab="all" aria-selected="false" type="button">
@@ -1584,7 +1602,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.9", changelog: [] };
+    let appInfo = { version: "0.3.10", changelog: [] };
     let latestUpdateInfo = null;
     let isUpdatingApp = false;
     let updateProgressUnlisten = null;
@@ -1705,7 +1723,7 @@
 
     const HEALTH_TIERS = [
       { key: "abundant", label: "充足", fullTitle: "充足" },
-      { key: "low", label: "余量偏低", fullTitle: "余量偏低" },
+      { key: "low", label: "可用", fullTitle: "可用" },
       { key: "critical", label: "即将耗尽", fullTitle: "即将耗尽" },
       { key: "cooling", label: "冷却中", fullTitle: "冷却中 / 耗尽" },
       { key: "issue", label: "异常 / 未同步", fullTitle: "异常 / 未同步" },
@@ -2049,15 +2067,24 @@
     }
 
     function formatDuration(ms) {
-      if (ms <= 0) return "00:00:00";
+      const part = (val, unit) => `<span class="timer-part">${val}<span class="timer-unit">${unit}</span></span>`;
+      if (ms <= 0) return part("00", "秒");
       const totalSec = Math.floor(ms / 1000);
       const days = Math.floor(totalSec / 86400);
       const hours = Math.floor((totalSec % 86400) / 3600);
       const mins = Math.floor((totalSec % 3600) / 60);
       const secs = totalSec % 60;
       const pad = (n) => String(n).padStart(2, "0");
-      if (days > 0) return `${days}天 ${pad(hours)}:${pad(mins)}:${pad(secs)}`;
-      return `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+      if (days > 0) {
+        return part(days, "天") + part(pad(hours), "时") + part(pad(mins), "分") + part(pad(secs), "秒");
+      }
+      if (hours > 0) {
+        return part(hours, "小时") + part(pad(mins), "分") + part(pad(secs), "秒");
+      }
+      if (mins > 0) {
+        return part(pad(mins), "分") + part(pad(secs), "秒");
+      }
+      return part(pad(secs), "秒");
     }
 
     function formatClockTime(ts) {
@@ -2171,7 +2198,7 @@
       } else if (bottleneck < 50) {
         group = "low";
         toneClass = "tone-warn";
-        statusText = "余量偏低";
+        statusText = "可用";
       }
 
       return {

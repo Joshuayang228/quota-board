@@ -741,6 +741,15 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.10",
+                "date": "2026-12-19",
+                "items": [
+                    "倒计时改为直观中文「小时 / 分 / 秒」与「天 / 时 / 分 / 秒」格式，数字提至 14px 深色加粗、单位 11px 轻灰，主次更清晰",
+                    "侧栏「当前使用」图标更换为极简仪表盘（Gauge），与全局 Lucide 线框风格统一",
+                    "20%–49% 健康分档更名为「可用」（充足 → 可用 → 即将耗尽 → 冷却中），消除误解与焦虑"
+                ]
+            },
+            {
                 "version": "0.3.9",
                 "date": "2026-12-19",
                 "items": [
