@@ -49,7 +49,7 @@ Because Google Antigravity and OpenAI Codex have very different enforcement poli
 - **For Codex**: Sign in via the **Codex desktop app** or `codex login` in terminal.
 
 ### Run
-- **Standalone binary (no Python required)**: Download from [Releases](https://github.com/Joshuayang228/quota-board/releases) for Windows, macOS, or Linux;
+- **Native Desktop App (Tauri 2, with system tray)**: Download from [Releases](https://github.com/Joshuayang228/quota-board/releases) for Windows (`.msi`/`.exe`), macOS (`.dmg`), or Linux (`.AppImage`/`.deb`);
 - **From source (Windows)**: Double-click `启动看板.bat` or run `python server.py`
 - **From source (macOS / Linux)**:
   ```bash

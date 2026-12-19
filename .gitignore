@@ -1,4 +1,5 @@
 _reference/
 data/
+src-tauri/target/
 __pycache__/
 *.pyc

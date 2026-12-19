@@ -35,11 +35,11 @@ BASE_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__
 DATA_DIR = BASE_DIR / "data"
 DATA_FILE = DATA_DIR / "accounts.json"
 CODEX_STASH_FILE = DATA_DIR / "codex-stash.json"
-INDEX_FILE = RESOURCE_DIR / "index.html"
-ASSETS_DIR = RESOURCE_DIR / "assets"
+INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
+ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [

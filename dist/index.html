@@ -1083,8 +1083,35 @@
     const NOTIFY_KEY = "agy-quota-notify-enabled";
     const IGNORED_VER_KEY = "agy-quota-ignored-version";
 
+    function isTauriEnv() {
+      return Boolean(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke);
+    }
+
+    async function callApi(tauriCmd, tauriArgs, httpUrl, httpMethod = "GET", httpBody = null) {
+      if (isTauriEnv()) {
+        return window.__TAURI__.core.invoke(tauriCmd, tauriArgs || {});
+      }
+      const opts = { method: httpMethod };
+      if (httpBody !== null) {
+        opts.headers = { "Content-Type": "application/json" };
+        opts.body = JSON.stringify(httpBody);
+      }
+      const res = await fetch(httpUrl, opts);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }
+
+    document.addEventListener("click", (e) => {
+      if (!isTauriEnv()) return;
+      const a = e.target.closest("a[href^='http']");
+      if (a) {
+        e.preventDefault();
+        window.__TAURI__.core.invoke("open_external", { url: a.href }).catch(() => {});
+      }
+    });
+
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.2.0", changelog: [] };
+    let appInfo = { version: "0.3.0", changelog: [] };
     let latestUpdateInfo = null;
     const savedTab = localStorage.getItem(TAB_KEY);
     let activeTab = ["current", "agy", "codex"].includes(savedTab) ? savedTab : "current";
@@ -1251,8 +1278,7 @@
         statusEl.textContent = "正在连接 GitHub Releases 检查最新版本...";
       }
       try {
-        const res = await fetch("/api/check-update");
-        const info = await res.json();
+        const info = await callApi("check_update", {}, "/api/check-update", "GET");
         latestUpdateInfo = info;
         if (!info.ok) {
           if (manual) {
@@ -1608,12 +1634,7 @@
 
     async function persistState(toastMsg) {
       try {
-        const res = await fetch("/api/accounts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(state),
-        });
-        if (!res.ok) throw new Error();
+        await callApi("save_accounts", { payload: state }, "/api/accounts", "POST", state);
         render();
         if (toastMsg) showToast(toastMsg);
       } catch (_) {
@@ -1623,8 +1644,8 @@
 
     async function loadInitial() {
       const [accRes, infoRes] = await Promise.allSettled([
-        fetch("/api/accounts").then((r) => r.json()),
-        fetch("/api/app-info").then((r) => r.json()),
+        callApi("load_accounts", {}, "/api/accounts", "GET"),
+        callApi("get_app_info", {}, "/api/app-info", "GET"),
       ]);
       if (accRes.status === "fulfilled" && accRes.value) {
         state = accRes.value;
@@ -1652,8 +1673,8 @@
         const doAgy = activeTab === "current" || activeTab === "agy";
         const doCodex = activeTab === "current" || activeTab === "codex";
         const [agyRes, codexRes] = await Promise.all([
-          doAgy ? fetch("/api/agy-sync", { method: "POST" }).then((r) => r.json()).catch(() => null) : Promise.resolve(null),
-          doCodex ? fetch("/api/codex-sync", { method: "POST" }).then((r) => r.json()).catch(() => null) : Promise.resolve(null),
+          doAgy ? callApi("sync_agy", {}, "/api/agy-sync", "POST").catch(() => null) : Promise.resolve(null),
+          doCodex ? callApi("sync_codex", {}, "/api/codex-sync", "POST").catch(() => null) : Promise.resolve(null),
         ]);
 
         const msgs = [];
@@ -1705,12 +1726,7 @@
       if (isSwitchingCodex) return;
       isSwitchingCodex = true;
       try {
-        const res = await fetch("/api/codex-switch", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: targetId }),
-        });
-        const data = await res.json();
+        const data = await callApi("switch_codex", { id: targetId }, "/api/codex-switch", "POST", { id: targetId });
         if (!data.ok) { showToast(data.error || "切换失败"); return; }
         state.codexAccounts.forEach((a) => { a.active = (a.id === targetId); });
         state.codexAccounts.sort((a, b) => (a.active ? -1 : b.active ? 1 : 0));
@@ -1757,11 +1773,7 @@
       if (!editingAccountId) return;
       if (editingScope === "codex") {
         try {
-          await fetch("/api/codex-delete", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: editingAccountId }),
-          });
+          await callApi("delete_codex", { id: editingAccountId }, "/api/codex-delete", "POST", { id: editingAccountId });
           state.codexAccounts = state.codexAccounts.filter((a) => a.id !== editingAccountId);
           closeModal("accountModal");
           render();
