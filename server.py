@@ -39,10 +39,17 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.14"
+APP_VERSION = "0.3.15"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.15",
+        "date": "2026-12-20",
+        "items": [
+            "系统顶部标题栏随深/浅外观主题自动同步切换",
+        ],
+    },
     {
         "version": "0.3.14",
         "date": "2026-12-20",

@@ -1590,7 +1590,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.14", changelog: [] };
+    let appInfo = { version: "0.3.15", changelog: [] };
     let latestUpdateInfo = null;
     let isUpdatingApp = false;
     let updateProgressUnlisten = null;
@@ -1615,6 +1615,10 @@
       document.querySelectorAll("#themeSwitcher .theme-opt").forEach((btn) => {
         btn.setAttribute("data-active", btn.dataset.themeVal === next ? "true" : "false");
       });
+      if (isTauriEnv()) {
+        const isDark = next === "yao-stone" || next === "deep-plum";
+        window.__TAURI__.core.invoke("set_window_theme", { dark: isDark }).catch(() => {});
+      }
     }
     document.querySelectorAll("#themeSwitcher .theme-opt").forEach((btn) => {
       btn.addEventListener("click", () => applyTheme(btn.dataset.themeVal));

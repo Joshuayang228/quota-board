@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Emitter, Manager, WindowEvent};
+use tauri::{Emitter, Manager, Theme, WebviewWindow, WindowEvent};
 use tauri_plugin_updater::UpdaterExt;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use url::{form_urlencoded, Url};
@@ -1094,6 +1094,13 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.15",
+                "date": "2026-12-20",
+                "items": [
+                    "修复切换曜石 / 绛紫深色主题时系统顶部标题栏仍保持浅白色的问题，原生窗口标题栏现随主题自动同步深/浅外观"
+                ]
+            },
+            {
                 "version": "0.3.14",
                 "date": "2026-12-20",
                 "items": [
@@ -1403,6 +1410,12 @@ async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn set_window_theme(window: WebviewWindow, dark: bool) -> Result<(), String> {
+    let theme = if dark { Theme::Dark } else { Theme::Light };
+    window.set_theme(Some(theme)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err("仅允许打开 HTTP/HTTPS 链接".into());
@@ -1474,6 +1487,7 @@ fn main() {
             get_app_info,
             check_update,
             install_update,
+            set_window_theme,
             open_external
         ])
         .run(tauri::generate_context!())
