@@ -2,7 +2,7 @@
 
 English | [简体中文](README.md)
 
-A calm, local-first multi-account AI quota dashboard for tracking **Google Antigravity** and **OpenAI Codex** 5-hour / weekly remaining quotas and live per-second reset countdowns.
+A local-first multi-account AI quota dashboard for **Google Antigravity** and **OpenAI Codex**, showing 5-hour / weekly remaining quotas and live reset countdowns.
 
 ![Quota Board All Accounts and Status Filters](docs/screenshots/all-light.png)
 
@@ -14,17 +14,9 @@ A calm, local-first multi-account AI quota dashboard for tracking **Google Antig
 
 ## Features
 
-- **Clear Scope & Instant Filtering**:
-  - Switch views on the left: **Current**, **All**, **Antigravity**, and **Codex**;
-  - Filter by live status on top: **Abundant (≥50%) / Usable (20%–49%) / Critical (1%–19%) / Cooling**, with counts matching the active view.
-- **Smart Ranking & Live Countdowns**:
-  - Ranks accounts using both 5-hour and weekly quotas so accounts nearing their weekly cap aren't mistaken for full;
-  - Live per-second reset countdowns and automatic detection of Antigravity Free accounts.
-- **Desktop Comfort**:
-  - Minimizes cleanly to the system tray;
-  - Optional desktop notifications when a cooling-down account reaches 100%;
-  - One-click signed in-app updates;
-  - Light and dark appearance support.
+- **Filter by Service & Status**: Switch between Current, All, Antigravity, and Codex, and filter by Abundant, Usable, Critical, or Cooling.
+- **Smart Ranking & Live Countdowns**: Ranks accounts using both 5-hour and weekly limits, displays live reset countdowns, and recognizes different subscription tiers.
+- **Tray, Alerts & In-App Updates**: Minimizes to the system tray, sends desktop notifications when a cooling-down account recovers, and supports one-click in-app updates.
 
 ## Security & Design Boundaries
 
@@ -45,7 +37,7 @@ Everything stays local on your machine, with distinct safety strategies for each
 Get the installer for Windows, macOS, or Linux from [GitHub Releases](https://github.com/Joshuayang228/quota-board/releases).
 
 ### 2. Prerequisites
-- **Antigravity**: Install the official `agy` CLI (automatically shares your desktop app login):
+- **Antigravity**: Install the official `agy` CLI (shares your desktop app login automatically):
   - **Windows (PowerShell)**:
     ```powershell
     irm https://antigravity.google/cli/install.ps1 | iex
