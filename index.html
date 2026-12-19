@@ -290,40 +290,163 @@
     .action-btn.tone-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 15%, transparent); }
     .action-btn.size-sm { font-size: var(--type-caption); padding: 4px 9px; }
 
-    /* 弹出菜单 */
-    .popover-menu {
-      position: absolute;
-      top: calc(100% + 6px);
+    /* 顶部极细同步进度条（2px） */
+    .sync-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
       right: 0;
-      min-width: 210px;
-      background: var(--dropdown-bg);
+      height: 2px;
+      background: transparent;
+      overflow: hidden;
+      z-index: var(--z-toast);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--motion-fast) var(--motion-ease);
+    }
+    .sync-progress.active { opacity: 1; }
+    .sync-progress-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 36%;
+      background: var(--accent);
+      border-radius: var(--radius-full);
+      animation: sync-sweep 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    @keyframes sync-sweep {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(380%); }
+    }
+
+    /* 设置弹窗内分组与控件 */
+    .settings-section + .settings-section {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .settings-heading {
+      font-size: var(--type-caption);
+      font-weight: 600;
+      color: var(--text-muted);
+      margin: 0 0 10px;
+    }
+
+    .theme-segment {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .theme-opt {
+      appearance: none;
       border: 1px solid var(--border-color);
-      border-radius: var(--radius-md);
-      padding: 6px;
-      box-shadow: var(--shadow-popover);
-      display: none;
-      z-index: var(--z-popover);
+      background: var(--input-bg);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: var(--type-control);
+      font-weight: 500;
+      padding: 7px 6px;
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: background var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
     }
-    .popover-menu.open { display: block; }
-    .popover-section-label { font-size: var(--type-meta); color: var(--text-muted); padding: 6px 10px 4px; }
-    .popover-theme-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px 4px 6px; }
-    .popover-theme-btn {
-      appearance: none; border: 1px solid transparent; background: transparent; color: var(--text-secondary);
-      font-family: inherit; font-size: var(--type-caption); font-weight: 500; padding: 5px 4px;
-      border-radius: var(--radius-sm); cursor: pointer;
+    .theme-opt:hover { background: var(--hover-overlay); color: var(--text-primary); }
+    .theme-opt[data-active="true"] {
+      background: var(--accent-subtle);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+      font-weight: 600;
     }
-    .popover-theme-btn:hover { background: var(--hover-overlay); color: var(--text-primary); }
-    .popover-theme-btn[data-active="true"] {
-      background: var(--accent-subtle); color: var(--accent-fg);
-      border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
     }
-    .popover-divider { border: 0; border-top: 1px solid var(--border-subtle); margin: 4px 0; }
-    .popover-item {
-      width: 100%; appearance: none; border: 0; background: transparent; color: var(--text-primary);
-      font-family: inherit; font-size: var(--type-control); text-align: left; padding: 7px 10px;
-      border-radius: var(--radius-sm); cursor: pointer; display: block;
+
+    .setting-row-title {
+      font-size: var(--type-body);
+      font-weight: 500;
+      color: var(--text-primary);
     }
-    .popover-item:hover { background: var(--hover-overlay); }
+
+    .setting-row-desc {
+      font-size: var(--type-caption);
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .switch-btn {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border-color);
+      background: var(--bg-secondary);
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      transition: background var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
+    }
+    .switch-btn::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: var(--radius-full);
+      background: var(--card-bg);
+      transition: transform var(--motion-fast) var(--motion-ease);
+    }
+    .switch-btn[aria-checked="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .switch-btn[aria-checked="true"]::after {
+      transform: translateX(18px);
+    }
+
+    .guide-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: var(--type-caption);
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .guide-list strong { color: var(--text-primary); font-weight: 600; }
+
+    .cmd-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-primary);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: var(--type-meta);
+      color: var(--text-primary);
+    }
+
+    .cmd-chip code {
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .empty-hint {
+      font-size: var(--type-caption);
+      color: var(--text-muted);
+      max-width: 440px;
+    }
 
     /* 平等账号单列列表 */
     .account-stack {
@@ -631,6 +754,7 @@
   </style>
 </head>
 <body>
+  <div class="sync-progress" id="syncProgress" aria-hidden="true"><div class="sync-progress-bar"></div></div>
   <div class="page-shell">
     <header class="page-header">
       <div class="tab-strip" role="tablist" aria-label="视图切换">
@@ -649,25 +773,58 @@
 
       <div class="header-actions">
         <button class="action-btn variant-solid" id="btnSync" type="button">同步</button>
-        <button class="action-btn" id="btnMoreMenu" type="button" aria-haspopup="menu" aria-expanded="false">外观与备份</button>
-
-        <div class="popover-menu" id="moreMenu" role="menu">
-          <div class="popover-section-label">主题</div>
-          <div class="popover-theme-row" id="themeSwitcher">
-            <button class="popover-theme-btn" data-theme-val="porcelain-blue" type="button">瓷青</button>
-            <button class="popover-theme-btn" data-theme-val="yao-stone" type="button">曜石</button>
-            <button class="popover-theme-btn" data-theme-val="song-smoke" type="button">松烟</button>
-            <button class="popover-theme-btn" data-theme-val="deep-plum" type="button">绛紫</button>
-          </div>
-          <hr class="popover-divider" />
-          <button class="popover-item" id="btnExport" type="button">导出本地备份</button>
-          <button class="popover-item" id="btnImport" type="button">导入备份文件</button>
-          <input type="file" id="fileImport" accept=".json" style="display:none" />
-        </div>
+        <button class="action-btn" id="btnSettings" type="button">设置</button>
       </div>
     </header>
 
     <main class="account-stack" id="accountStack"></main>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true">
+    <div class="modal-shell" style="max-width:480px">
+      <div class="modal-header">
+        <h2 class="modal-title">设置</h2>
+        <button class="action-btn variant-plain size-sm" type="button" onclick="closeModal('settingsModal')">关闭</button>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-heading">外观主题</div>
+        <div class="theme-segment" id="themeSwitcher">
+          <button class="theme-opt" data-theme-val="porcelain-blue" type="button">瓷青</button>
+          <button class="theme-opt" data-theme-val="yao-stone" type="button">曜石</button>
+          <button class="theme-opt" data-theme-val="song-smoke" type="button">松烟</button>
+          <button class="theme-opt" data-theme-val="deep-plum" type="button">绛紫</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-heading">提醒</div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-row-title">满血恢复通知</div>
+            <div class="setting-row-desc">冷却倒计时归零时发送浏览器桌面通知</div>
+          </div>
+          <button class="switch-btn" id="notifySwitch" role="switch" aria-checked="false" aria-label="满血恢复通知" type="button"></button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-heading">添加账号与安全边界</div>
+        <div class="guide-list">
+          <div>
+            <strong>Antigravity（仅只读同步，不做自动切号）</strong>：为严格遵守官方条款、规避账户池风控，本工具不读写凭据库、不自动切号。在官方客户端登录新号后点「同步」即可自动收录；需先安装官方 <code style="font-family:var(--font-mono)">agy</code> CLI（与桌面端共享登录态）：
+            <div class="cmd-chip">
+              <code>irm https://antigravity.google/cli/install.ps1 | iex</code>
+              <button class="action-btn variant-plain size-sm" type="button" onclick="copyText('irm https://antigravity.google/cli/install.ps1 | iex')">复制</button>
+            </div>
+          </div>
+          <div>
+            <strong>Codex（支持实时查额与一键切号）</strong>：在 Codex 客户端或终端 <code style="font-family:var(--font-mono)">codex login</code> 登录新号后点「同步」自动收录，可在 Codex 页签直接一键切换。
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- 编辑账号弹窗 -->
@@ -715,10 +872,13 @@
   <script>
     const THEME_KEY = "agy-quota-mrcap-theme";
     const TAB_KEY = "agy-quota-active-tab";
+    const NOTIFY_KEY = "agy-quota-notify-enabled";
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
     const savedTab = localStorage.getItem(TAB_KEY);
     let activeTab = ["current", "agy", "codex"].includes(savedTab) ? savedTab : "current";
+    let notifyEnabled = localStorage.getItem(NOTIFY_KEY) === "true";
+    const notifiedKeys = new Set();
     let isSyncing = false;
     let isSwitchingCodex = false;
     let editingAccountId = null;
@@ -732,14 +892,74 @@
       const next = valid.includes(theme) ? theme : "porcelain-blue";
       document.documentElement.setAttribute("data-theme", next);
       localStorage.setItem(THEME_KEY, next);
-      document.querySelectorAll("#themeSwitcher .popover-theme-btn").forEach((btn) => {
+      document.querySelectorAll("#themeSwitcher .theme-opt").forEach((btn) => {
         btn.setAttribute("data-active", btn.dataset.themeVal === next ? "true" : "false");
       });
     }
-    document.querySelectorAll("#themeSwitcher .popover-theme-btn").forEach((btn) => {
+    document.querySelectorAll("#themeSwitcher .theme-opt").forEach((btn) => {
       btn.addEventListener("click", () => applyTheme(btn.dataset.themeVal));
     });
     applyTheme(localStorage.getItem(THEME_KEY) || "porcelain-blue");
+
+    function updateNotifySwitchUI() {
+      const sw = document.getElementById("notifySwitch");
+      if (sw) sw.setAttribute("aria-checked", notifyEnabled ? "true" : "false");
+    }
+    updateNotifySwitchUI();
+
+    document.getElementById("notifySwitch").addEventListener("click", async () => {
+      if (!notifyEnabled) {
+        if (!("Notification" in window)) {
+          showToast("当前浏览器不支持桌面通知");
+          return;
+        }
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          showToast("未授予浏览器通知权限");
+          return;
+        }
+        notifyEnabled = true;
+        localStorage.setItem(NOTIFY_KEY, "true");
+        updateNotifySwitchUI();
+        showToast("已开启满血恢复通知");
+      } else {
+        notifyEnabled = false;
+        localStorage.setItem(NOTIFY_KEY, "false");
+        updateNotifySwitchUI();
+        showToast("已关闭满血恢复通知");
+      }
+    });
+
+    function copyText(text) {
+      navigator.clipboard?.writeText(text).then(
+        () => showToast("已复制安装命令"),
+        () => showToast("复制失败，请手动选中复制")
+      );
+    }
+
+    function checkRecoveryNotifications(now) {
+      if (!notifyEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
+      const all = [
+        ...(state.accounts || []).map((a) => ({ acc: a, svc: "Antigravity" })),
+        ...(state.codexAccounts || []).map((a) => ({ acc: a, svc: "Codex" })),
+      ];
+      all.forEach(({ acc, svc }) => {
+        [
+          { key: "5h", label: "5 小时额度", resetAt: acc.fiveHourResetAt },
+          { key: "weekly", label: "每周额度", resetAt: acc.weeklyResetAt },
+        ].forEach(({ key, label, resetAt }) => {
+          if (!resetAt) return;
+          const diff = now - resetAt;
+          const nid = `${acc.id}:${key}:${resetAt}`;
+          if (diff >= 0 && diff < 5000 && !notifiedKeys.has(nid)) {
+            notifiedKeys.add(nid);
+            new Notification(`${svc} 额度已满血恢复`, {
+              body: `${displayTitle(acc)} · ${label}已刷新`,
+            });
+          }
+        });
+      });
+    }
 
     function setActiveTab(tab) {
       activeTab = ["current", "agy", "codex"].includes(tab) ? tab : "current";
@@ -753,19 +973,7 @@
       btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
     });
 
-    const moreBtn = document.getElementById("btnMoreMenu");
-    const moreMenu = document.getElementById("moreMenu");
-    moreBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const open = moreMenu.classList.toggle("open");
-      moreBtn.setAttribute("aria-expanded", String(open));
-    });
-    document.addEventListener("click", (e) => {
-      if (!moreMenu.contains(e.target) && e.target !== moreBtn) {
-        moreMenu.classList.remove("open");
-        moreBtn.setAttribute("aria-expanded", "false");
-      }
-    });
+    document.getElementById("btnSettings").addEventListener("click", () => openModal("settingsModal"));
 
     let scrollIdleTimer = null;
     window.addEventListener("scroll", () => {
@@ -776,7 +984,7 @@
 
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        moreMenu.classList.remove("open");
+        closeModal("settingsModal");
         closeModal("accountModal");
       }
     });
@@ -1036,29 +1244,43 @@
           stack.innerHTML = `
             <div class="empty-surface">
               <span>尚未同步任何账号</span>
+              <span class="empty-hint">登录 Antigravity 或 Codex 客户端后，点击下方按钮即可自动收录。</span>
               <button class="action-btn variant-solid" type="button" onclick="syncCurrentTab()">同步当前账号</button>
             </div>
           `;
           return;
         }
         stack.innerHTML = cards.join("");
+        checkRecoveryNotifications(now);
         return;
       }
 
       const isCodex = activeTab === "codex";
-      const list = isCodex ? codexList : agyList;
+      const rawList = isCodex ? codexList : agyList;
 
-      if (!list.length) {
+      if (!rawList.length) {
+        const hint = isCodex
+          ? "在 Codex 客户端或终端 codex login 登录后，点同步自动收录，后续可在此一键切换。"
+          : "在 Antigravity 官方客户端登录后，点同步自动收录（需先安装官方 agy CLI，详见右上角「设置」）。";
         stack.innerHTML = `
           <div class="empty-surface">
             <span>尚未同步任何 ${isCodex ? "Codex" : "Antigravity"} 账号</span>
+            <span class="empty-hint">${hint}</span>
             <button class="action-btn variant-solid" type="button" onclick="syncCurrentTab()">同步当前账号</button>
           </div>
         `;
         return;
       }
 
-      stack.innerHTML = list.map((acc) => renderAccountCard(acc, isCodex ? "codex" : "agy", now, false)).join("");
+      const sorted = [...rawList].sort((a, b) => {
+        if (a.active !== b.active) return a.active ? -1 : 1;
+        const qa = getEffectiveQuota(a, now);
+        const qb = getEffectiveQuota(b, now);
+        return (qb.fPct ?? -1) - (qa.fPct ?? -1);
+      });
+
+      stack.innerHTML = sorted.map((acc) => renderAccountCard(acc, isCodex ? "codex" : "agy", now, false)).join("");
+      checkRecoveryNotifications(now);
     }
 
     async function persistState(toastMsg) {
@@ -1088,8 +1310,10 @@
       if (isSyncing) return;
       isSyncing = true;
       const btn = document.getElementById("btnSync");
+      const bar = document.getElementById("syncProgress");
       btn.disabled = true;
       btn.textContent = "同步中...";
+      bar.classList.add("active");
 
       try {
         const doAgy = activeTab === "current" || activeTab === "agy";
@@ -1138,6 +1362,7 @@
         isSyncing = false;
         btn.disabled = false;
         btn.textContent = "同步";
+        bar.classList.remove("active");
       }
     }
 
@@ -1228,40 +1453,6 @@
       closeModal("accountModal");
       persistState("已保存修改");
     }
-
-    document.getElementById("btnExport").addEventListener("click", () => {
-      moreMenu.classList.remove("open");
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `agy-quota-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    });
-
-    document.getElementById("btnImport").addEventListener("click", () => {
-      moreMenu.classList.remove("open");
-      document.getElementById("fileImport").click();
-    });
-
-    document.getElementById("fileImport").addEventListener("change", (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (!Array.isArray(parsed.accounts)) throw new Error();
-          state = parsed;
-          if (!Array.isArray(state.codexAccounts)) state.codexAccounts = [];
-          persistState("备份已导入");
-        } catch (_) {
-          showToast("备份文件格式无效");
-        }
-      };
-      reader.readAsText(file);
-      e.target.value = "";
-    });
 
     loadInitial();
     setInterval(render, 1000);

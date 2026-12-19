@@ -34,6 +34,79 @@ DATA_FILE = DATA_DIR / "accounts.json"
 CODEX_STASH_FILE = DATA_DIR / "codex-stash.json"
 INDEX_FILE = BASE_DIR / "index.html"
 DEFAULT_PORT = 18765
+DEMO_MODE = False
+
+
+def build_demo_data() -> dict:
+    now = int(time.time() * 1000)
+    hour = 3600 * 1000
+    day = 24 * hour
+    return {
+        "version": 1,
+        "updatedAt": now,
+        "accounts": [
+            {
+                "id": "demo-agy-1",
+                "email": "alice@example.com",
+                "tier": "Google AI Pro",
+                "active": True,
+                "notes": "主力开发",
+                "fiveHourPct": 72,
+                "fiveHourResetAt": now + int(3.4 * hour),
+                "weeklyPct": 91,
+                "weeklyResetAt": now + int(5.8 * day),
+                "thirdPartyFiveHourPct": 100,
+                "thirdPartyFiveHourResetAt": None,
+                "thirdPartyWeeklyPct": 100,
+                "thirdPartyWeeklyResetAt": None,
+                "lastRecordedAt": now,
+            },
+            {
+                "id": "demo-agy-2",
+                "email": "bob@example.com",
+                "tier": "Google AI Pro",
+                "active": False,
+                "notes": "",
+                "fiveHourPct": 100,
+                "fiveHourResetAt": None,
+                "weeklyPct": 96,
+                "weeklyResetAt": now + int(6.2 * day),
+                "thirdPartyFiveHourPct": 100,
+                "thirdPartyFiveHourResetAt": None,
+                "thirdPartyWeeklyPct": 100,
+                "thirdPartyWeeklyResetAt": None,
+                "lastRecordedAt": now,
+            },
+        ],
+        "codexAccounts": [
+            {
+                "id": "demo-codex-1",
+                "email": "dev@example.com",
+                "tier": "ChatGPT Plus",
+                "active": True,
+                "notes": "",
+                "fiveHourPct": 0,
+                "fiveHourResetAt": now + int(2.6 * hour),
+                "weeklyPct": 68,
+                "weeklyResetAt": now + int(6.3 * day),
+                "lastRecordedAt": now,
+                "expired": False,
+            },
+            {
+                "id": "demo-codex-2",
+                "email": "work@example.com",
+                "tier": "ChatGPT Pro 100",
+                "active": False,
+                "notes": "团队主力",
+                "fiveHourPct": 94,
+                "fiveHourResetAt": now + int(4.1 * hour),
+                "weeklyPct": 88,
+                "weeklyResetAt": now + int(4.9 * day),
+                "lastRecordedAt": now,
+                "expired": False,
+            },
+        ],
+    }
 
 
 # ==================== Antigravity (纯官方只读命令) ====================
@@ -114,11 +187,22 @@ def parse_agy_usage_payload(raw_stdout: str) -> dict:
     }
 
 
+def _hidden_subprocess_kwargs() -> dict:
+    if os.name != "nt":
+        return {}
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = 0  # SW_HIDE
+    return {
+        "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        "startupinfo": si,
+    }
+
+
 def fetch_current_agy_email() -> str | None:
     agy_exe = find_agy_exe()
     if not agy_exe:
         return None
-    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         proc = subprocess.run(
             [agy_exe, "login", "--status"],
@@ -127,7 +211,7 @@ def fetch_current_agy_email() -> str | None:
             timeout=8,
             encoding="utf-8",
             errors="replace",
-            creationflags=creationflags,
+            **_hidden_subprocess_kwargs(),
         )
         if proc.returncode != 0:
             return None
@@ -148,7 +232,6 @@ def fetch_current_agy_usage() -> dict:
         }
 
     email = fetch_current_agy_email()
-    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         proc = subprocess.run(
             [agy_exe, "usage", "--json"],
@@ -157,7 +240,7 @@ def fetch_current_agy_usage() -> dict:
             timeout=25,
             encoding="utf-8",
             errors="replace",
-            creationflags=creationflags,
+            **_hidden_subprocess_kwargs(),
         )
         if proc.returncode != 0:
             err_msg = (proc.stderr or proc.stdout or "agy usage 执行失败").strip()
@@ -584,7 +667,7 @@ class QuotaHandler(BaseHTTPRequestHandler):
             self.wfile.write(content)
         elif parsed.path == "/api/accounts":
             try:
-                self._send_json(HTTPStatus.OK, load_data())
+                self._send_json(HTTPStatus.OK, build_demo_data() if DEMO_MODE else load_data())
             except Exception as exc:
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
         elif parsed.path == "/api/agy-status":
@@ -664,16 +747,19 @@ def is_already_running(port: int) -> bool:
 
 
 def main() -> None:
-    ensure_data_file()
+    global DEMO_MODE
+    DEMO_MODE = "--demo" in sys.argv
+    if not DEMO_MODE:
+        ensure_data_file()
     no_browser = "--no-browser" in sys.argv
-    if is_already_running(DEFAULT_PORT):
+    if not DEMO_MODE and is_already_running(DEFAULT_PORT):
         url = f"http://127.0.0.1:{DEFAULT_PORT}"
         print(f"看板已在运行，直接打开: {url}")
         if not no_browser:
             webbrowser.open(url)
         return
 
-    port = pick_port(DEFAULT_PORT)
+    port = pick_port(DEFAULT_PORT + (1 if DEMO_MODE else 0))
     server = ThreadingHTTPServer(("127.0.0.1", port), QuotaHandler)
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}"
