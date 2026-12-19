@@ -175,7 +175,7 @@
     }
 
     .app-sidebar {
-      width: 212px;
+      width: 196px;
       flex-shrink: 0;
       position: sticky;
       top: 0;
@@ -250,7 +250,7 @@
     }
 
     .sidebar-nav-btn:focus-visible,
-    .sidebar-tier-btn:focus-visible {
+    .tier-filter-btn:focus-visible {
       outline: none;
       box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
     }
@@ -292,62 +292,58 @@
       flex-shrink: 0;
     }
 
-    .sidebar-section {
-      margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px solid var(--border-subtle);
+    /* 右侧内容区内联状态筛选条（对齐 mrcap-ui TabStrip variant="surface"） */
+    .tier-filter-bar {
       display: flex;
-      flex-direction: column;
-      gap: 2px;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
     }
 
-    .sidebar-section[hidden] {
+    .tier-filter-bar[hidden] {
       display: none;
     }
 
-    .sidebar-section-label {
-      padding: 0 10px 6px;
-      font-size: var(--type-meta);
-      font-weight: 500;
-      color: var(--text-muted);
-      line-height: var(--line-height-meta);
-    }
-
-    .sidebar-tier-list {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .sidebar-tier-btn {
+    .tier-filter-btn {
       appearance: none;
-      width: 100%;
       height: 32px;
-      padding: 0 10px;
-      border: 0;
+      padding: 0 11px;
+      border: 1px solid transparent;
       border-radius: var(--radius-control);
       background: transparent;
       color: var(--text-secondary);
       font-family: inherit;
       font-size: var(--type-caption);
-      font-weight: 400;
+      font-weight: 500;
       line-height: 1.4;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 9px;
-      text-align: left;
-      transition: background var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+      gap: 6px;
+      white-space: nowrap;
+      transition: background var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
     }
 
-    .sidebar-tier-btn:hover {
-      background: var(--sidebar-hover);
+    .tier-filter-btn:hover {
+      background: var(--hover-overlay);
       color: var(--text-primary);
     }
 
-    .sidebar-tier-btn[data-in-view="true"] {
+    .tier-filter-btn[aria-selected="true"] {
+      background: var(--card-bg);
       color: var(--text-primary);
+      border-color: var(--border-color);
       font-weight: 600;
+      box-shadow: 0 1px 2px color-mix(in srgb, var(--text-primary) 5%, transparent);
+    }
+
+    .tier-filter-count {
+      font-family: var(--font-mono);
+      font-size: var(--type-meta);
+      font-weight: 500;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
     }
 
     .tier-dot {
@@ -355,10 +351,6 @@
       height: 7px;
       border-radius: var(--radius-full);
       flex-shrink: 0;
-    }
-
-    .sidebar-tier-btn .tier-dot {
-      margin: 0 4px;
     }
 
     .tier-dot.is-abundant { background: var(--success); }
@@ -1277,7 +1269,7 @@
     .toast.show { opacity: 1; transform: translateY(0); }
 
     @media (max-width: 639px), (pointer: coarse) {
-      .action-btn, .tab-btn, .sidebar-nav-btn { min-height: 44px; }
+      .action-btn, .tab-btn, .sidebar-nav-btn, .tier-filter-btn { min-height: 44px; }
       .text-field, .select-field { min-height: 44px; font-size: max(16px, var(--type-body)); }
       .page-header { padding: 12px 16px 8px; }
       .page-shell { padding: 12px 16px 64px; }
@@ -1321,11 +1313,6 @@
         </button>
       </nav>
 
-      <div class="sidebar-section" id="sidebarHealthSection" hidden>
-        <div class="sidebar-section-label">额度分档</div>
-        <div class="sidebar-tier-list" id="sidebarHealthList"></div>
-      </div>
-
       <div class="sidebar-footer">
         <button class="sidebar-nav-btn" id="btnSettingsSidebar" type="button">
           <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
@@ -1361,6 +1348,7 @@
       </div>
 
       <div class="page-shell">
+        <div class="tier-filter-bar" id="tierFilterBar" role="tablist" aria-label="额度分档筛选" hidden></div>
         <main class="account-stack" id="accountStack"></main>
       </div>
     </div>
@@ -1533,7 +1521,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.6", changelog: [] };
+    let appInfo = { version: "0.3.7", changelog: [] };
     let latestUpdateInfo = null;
     const savedTab = localStorage.getItem(TAB_KEY);
     let activeTab = ["current", "all", "agy", "codex"].includes(savedTab) ? savedTab : "current";
@@ -1658,37 +1646,36 @@
       { key: "issue", label: "异常 / 未同步", fullTitle: "异常 / 未同步" },
     ];
 
-    let lastHealthSig = "";
+    let activeTierFilter = "all";
+    let lastFilterBarSig = "";
 
-    function setActiveTab(tab, keepScroll = false) {
+    function setActiveTab(tab) {
       activeTab = ["current", "all", "agy", "codex"].includes(tab) ? tab : "current";
+      activeTierFilter = "all";
+      lastFilterBarSig = "";
       localStorage.setItem(TAB_KEY, activeTab);
       document.querySelectorAll("[data-tab]").forEach((btn) => {
         btn.setAttribute("aria-selected", btn.dataset.tab === activeTab ? "true" : "false");
       });
       const titleEl = document.getElementById("viewTitle");
       if (titleEl) titleEl.textContent = VIEW_TITLES[activeTab] || "当前使用";
-      if (!keepScroll) window.scrollTo({ top: 0, behavior: "instant" });
+      window.scrollTo({ top: 0, behavior: "instant" });
       render();
-      updateSidebarHealthSpy();
     }
     document.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
     });
 
-    function jumpToHealthGroup(groupKey) {
-      if (activeTab !== "all") {
-        setActiveTab("all", true);
+    function setTierFilter(tierKey) {
+      if (tierKey === "all") {
+        activeTierFilter = "all";
+      } else {
+        activeTierFilter = activeTierFilter === tierKey ? "all" : tierKey;
       }
-      requestAnimationFrame(() => {
-        const el = document.getElementById("group-" + groupKey);
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      });
+      render();
     }
 
-    function updateSidebarSummary(agyList, codexList, now) {
+    function updateSidebarCounts(agyList, codexList) {
       const total = agyList.length + codexList.length;
       const setCount = (id, n) => {
         const el = document.getElementById(id);
@@ -1699,64 +1686,64 @@
       setCount("navCountAll", total);
       setCount("navCountAgy", agyList.length);
       setCount("navCountCodex", codexList.length);
+    }
 
-      const sectionEl = document.getElementById("sidebarHealthSection");
-      const listEl = document.getElementById("sidebarHealthList");
-      if (!sectionEl || !listEl) return;
+    function renderTierFilterBar(items) {
+      const bar = document.getElementById("tierFilterBar");
+      if (!bar) return;
 
-      if (total === 0) {
-        sectionEl.hidden = true;
-        lastHealthSig = "";
+      if (activeTab === "current" || !items.length) {
+        bar.hidden = true;
+        lastFilterBarSig = "";
         return;
       }
 
       const counts = { abundant: 0, low: 0, critical: 0, cooling: 0, issue: 0 };
-      agyList.forEach((acc) => { counts[getEffectiveQuota(acc, now).group]++; });
-      codexList.forEach((acc) => { counts[getEffectiveQuota(acc, now).group]++; });
-
+      items.forEach((x) => { counts[x.q.group]++; });
       const activeTiers = HEALTH_TIERS.filter((t) => counts[t.key] > 0);
-      if (!activeTiers.length) {
-        sectionEl.hidden = true;
-        lastHealthSig = "";
+
+      if (activeTierFilter === "all" && activeTiers.length <= 1) {
+        bar.hidden = true;
+        lastFilterBarSig = "";
         return;
       }
 
-      sectionEl.hidden = false;
-      const sig = activeTiers.map((t) => `${t.key}:${counts[t.key]}`).join("|");
-      if (sig !== lastHealthSig) {
-        lastHealthSig = sig;
-        listEl.innerHTML = activeTiers.map((t) => `
-          <button class="sidebar-tier-btn" type="button" data-jump-group="${t.key}">
-            <span class="tier-dot is-${t.key}" aria-hidden="true"></span>
-            <span class="nav-label">${t.label}</span>
-            <span class="nav-count">${counts[t.key]}</span>
-          </button>
-        `).join("");
-        listEl.querySelectorAll("[data-jump-group]").forEach((btn) => {
-          btn.addEventListener("click", () => jumpToHealthGroup(btn.dataset.jumpGroup));
+      const visibleTiers = activeTiers.slice();
+      if (activeTierFilter !== "all" && !visibleTiers.some((t) => t.key === activeTierFilter)) {
+        const missing = HEALTH_TIERS.find((t) => t.key === activeTierFilter);
+        if (missing) visibleTiers.push(missing);
+      }
+
+      bar.hidden = false;
+      const sig = `${activeTab}|${activeTierFilter}|${items.length}|` + visibleTiers.map((t) => `${t.key}:${counts[t.key]}`).join(",");
+      if (sig === lastFilterBarSig) return;
+      lastFilterBarSig = sig;
+
+      const allSelected = activeTierFilter === "all";
+      const buttonsHtml = [
+        `<button class="tier-filter-btn" role="tab" type="button" data-tier-filter="all" aria-selected="${allSelected ? "true" : "false"}" tabindex="${allSelected ? "0" : "-1"}"><span>全部</span><span class="tier-filter-count">${items.length}</span></button>`,
+        ...visibleTiers.map((t) => {
+          const sel = activeTierFilter === t.key;
+          return `<button class="tier-filter-btn" role="tab" type="button" data-tier-filter="${t.key}" aria-selected="${sel ? "true" : "false"}" tabindex="${sel ? "0" : "-1"}"><span class="tier-dot is-${t.key}" aria-hidden="true"></span><span>${t.label}</span><span class="tier-filter-count">${counts[t.key]}</span></button>`;
+        }),
+      ].join("");
+
+      bar.innerHTML = buttonsHtml;
+      const btns = Array.from(bar.querySelectorAll("[data-tier-filter]"));
+      btns.forEach((btn, idx) => {
+        btn.addEventListener("click", () => setTierFilter(btn.dataset.tierFilter));
+        btn.addEventListener("keydown", (e) => {
+          const delta = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!delta && e.key !== "Home" && e.key !== "End") return;
+          e.preventDefault();
+          const nextIdx = e.key === "Home" ? 0 : e.key === "End" ? btns.length - 1 : (idx + delta + btns.length) % btns.length;
+          const nextBtn = btns[nextIdx];
+          if (nextBtn) {
+            setTierFilter(nextBtn.dataset.tierFilter);
+            const focusTarget = bar.querySelector(`[data-tier-filter="${nextBtn.dataset.tierFilter}"]`);
+            focusTarget?.focus();
+          }
         });
-        updateSidebarHealthSpy();
-      }
-    }
-
-    function updateSidebarHealthSpy() {
-      const btns = document.querySelectorAll("#sidebarHealthList .sidebar-tier-btn");
-      if (!btns.length) return;
-      if (activeTab !== "all") {
-        btns.forEach((b) => b.removeAttribute("data-in-view"));
-        return;
-      }
-      const sections = Array.from(document.querySelectorAll(".group-section[data-group]"));
-      if (!sections.length) return;
-      let currentKey = sections[0].dataset.group;
-      for (const sec of sections) {
-        if (sec.getBoundingClientRect().top <= 108) {
-          currentKey = sec.dataset.group;
-        }
-      }
-      btns.forEach((b) => {
-        if (b.dataset.jumpGroup === currentKey) b.setAttribute("data-in-view", "true");
-        else b.removeAttribute("data-in-view");
       });
     }
 
@@ -1783,7 +1770,6 @@
     const stickyHeaderEl = document.getElementById("stickyHeader");
     window.addEventListener("scroll", () => {
       stickyHeaderEl.classList.toggle("is-scrolled", window.scrollY > 4);
-      updateSidebarHealthSpy();
       document.documentElement.setAttribute("data-scrolling", "true");
       clearTimeout(scrollIdleTimer);
       scrollIdleTimer = setTimeout(() => document.documentElement.setAttribute("data-scrolling", "idle"), 750);
@@ -2168,7 +2154,7 @@
           </div>
 
           <div class="card-foot">
-            <span class="card-foot-left">${footParts.join(" · ") || "—"}</span>
+            <span class="card-foot-left">${footParts.join(" · ")}</span>
             <div class="card-foot-actions">
               ${isCodex && !acc.active ? `<button class="action-btn size-sm" type="button" onclick="switchCodexAccount('${escapeHtml(acc.id)}')">切换</button>` : ""}
               <button class="action-btn variant-plain size-sm" type="button" onclick="openAccountModal('${escapeHtml(acc.id)}', '${scope}')">编辑</button>
@@ -2178,15 +2164,57 @@
       `;
     }
 
+    function renderHealthList(stack, items, now) {
+      renderTierFilterBar(items);
+
+      if (activeTierFilter !== "all") {
+        const filtered = items
+          .filter((x) => x.q.group === activeTierFilter)
+          .sort((a, b) => compareByHealth(a.q, b.q));
+
+        if (!filtered.length) {
+          stack.innerHTML = `
+            <div class="empty-surface">
+              <span>该分档暂无账号</span>
+              <span class="empty-hint">可能刚刚恢复满血或状态已变动，点击下方按钮回到当前视图全部账号。</span>
+              <div>
+                <button class="action-btn" type="button" onclick="setTierFilter('all')">查看全部</button>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        stack.innerHTML = filtered.map((x) => renderAccountCard(x.acc, x.scope, now, false)).join("");
+        return;
+      }
+
+      const groups = HEALTH_TIERS.map((t) => ({
+        key: t.key,
+        title: t.fullTitle,
+        items: items.filter((x) => x.q.group === t.key).sort((a, b) => compareByHealth(a.q, b.q)),
+      })).filter((g) => g.items.length > 0);
+
+      stack.innerHTML = groups.map((g) => `
+        <section class="group-section">
+          <h2 class="group-heading">${g.title}</h2>
+          <div class="group-grid">
+            ${g.items.map((x) => renderAccountCard(x.acc, x.scope, now, false)).join("")}
+          </div>
+        </section>
+      `).join("");
+    }
+
     function render() {
       const now = Date.now();
       const stack = document.getElementById("accountStack");
       stack.classList.toggle("is-current-tab", activeTab === "current");
       const agyList = Array.isArray(state.accounts) ? state.accounts : [];
       const codexList = Array.isArray(state.codexAccounts) ? state.codexAccounts : [];
-      updateSidebarSummary(agyList, codexList, now);
+      updateSidebarCounts(agyList, codexList);
 
       if (activeTab === "current") {
+        renderTierFilterBar([]);
         const activeAgy = agyList.find((a) => a.active) || agyList[0] || null;
         const activeCodex = codexList.find((a) => a.active) || codexList[0] || null;
         const cards = [];
@@ -2232,53 +2260,20 @@
         ];
 
         if (!combined.length) {
+          renderTierFilterBar([]);
           stack.innerHTML = `
             <div class="empty-surface">
               <span>尚未同步任何账号</span>
               <span class="empty-hint">登录 Antigravity 或 Codex 客户端后，点击下方按钮立即收录。</span>
-              <button class="action-btn variant-solid" type="button" onclick="syncCurrentTab()">立即同步</button>
+              <div>
+                <button class="action-btn variant-solid" type="button" onclick="syncCurrentTab()">立即同步</button>
+              </div>
             </div>
           `;
           return;
         }
 
-        const groups = [
-          {
-            key: "abundant",
-            title: "充足",
-            items: combined.filter((x) => x.q.group === "abundant").sort((a, b) => compareByHealth(a.q, b.q)),
-          },
-          {
-            key: "low",
-            title: "余量偏低",
-            items: combined.filter((x) => x.q.group === "low").sort((a, b) => compareByHealth(a.q, b.q)),
-          },
-          {
-            key: "critical",
-            title: "即将耗尽",
-            items: combined.filter((x) => x.q.group === "critical").sort((a, b) => compareByHealth(a.q, b.q)),
-          },
-          {
-            key: "cooling",
-            title: "冷却中 / 耗尽",
-            items: combined.filter((x) => x.q.group === "cooling").sort((a, b) => compareByHealth(a.q, b.q)),
-          },
-          {
-            key: "issue",
-            title: "异常 / 未同步",
-            items: combined.filter((x) => x.q.group === "issue"),
-          },
-        ].filter((g) => g.items.length > 0);
-
-        stack.innerHTML = groups.map((g) => `
-          <section class="group-section" id="group-${g.key}" data-group="${g.key}">
-            <h2 class="group-heading"><span class="tier-dot is-${g.key}" aria-hidden="true"></span>${g.title}（${g.items.length}）</h2>
-            <div class="group-grid">
-              ${g.items.map((x) => renderAccountCard(x.acc, x.scope, now, false)).join("")}
-            </div>
-          </section>
-        `).join("");
-        updateSidebarHealthSpy();
+        renderHealthList(stack, combined, now);
         checkRecoveryNotifications(now);
         return;
       }
@@ -2287,6 +2282,7 @@
       const rawList = isCodex ? codexList : agyList;
 
       if (!rawList.length) {
+        renderTierFilterBar([]);
         const hint = isCodex
           ? "在 Codex 客户端或终端 codex login 登录后，点同步自动收录，后续可在此一键切换。"
           : "在 Antigravity 官方客户端登录后，点同步自动收录（需先安装官方 agy CLI，详见「设置」）。";
@@ -2294,18 +2290,20 @@
           <div class="empty-surface">
             <span>尚未同步任何 ${isCodex ? "Codex" : "Antigravity"} 账号</span>
             <span class="empty-hint">${hint}</span>
-            <button class="action-btn variant-solid" type="button" onclick="syncCurrentTab()">同步当前账号</button>
+            <div>
+              <button class="action-btn variant-solid" type="button" onclick="syncCurrentTab()">同步当前账号</button>
+            </div>
           </div>
         `;
         return;
       }
 
-      const sorted = [...rawList].sort((a, b) => {
-        if (a.active !== b.active) return a.active ? -1 : 1;
-        return compareByHealth(getEffectiveQuota(a, now), getEffectiveQuota(b, now));
-      });
-
-      stack.innerHTML = sorted.map((acc) => renderAccountCard(acc, isCodex ? "codex" : "agy", now, false)).join("");
+      const scopedItems = rawList.map((acc) => ({
+        acc,
+        scope: isCodex ? "codex" : "agy",
+        q: getEffectiveQuota(acc, now),
+      }));
+      renderHealthList(stack, scopedItems, now);
       checkRecoveryNotifications(now);
     }
 

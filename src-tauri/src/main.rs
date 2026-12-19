@@ -740,6 +740,15 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.7",
+                "date": "2026-12-19",
+                "items": [
+                    "理顺信息层级：左栏精简为纯范围导航（宽度收紧至 196px），健康分档移至右侧内容区顶部作为内联筛选条，统计数字严格跟随当前视图",
+                    "「全部 / Antigravity / Codex」统一按健康分档分组与筛选；单分档视图与「当前使用」自动隐藏筛选条，选中单档时隐藏重复分组标题",
+                    "清理卡片空底栏占位符「—」，并完善倒计时归零后当前筛选分档为空时的兜底恢复入口"
+                ]
+            },
+            {
                 "version": "0.3.6",
                 "date": "2026-12-19",
                 "items": [
