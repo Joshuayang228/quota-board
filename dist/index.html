@@ -67,6 +67,9 @@
       --card-bg: #fbfcfd;
       --card-border: #c7d8df;
       --dropdown-bg: #fbfcfd;
+      --sidebar-bg: #dfe9ee;
+      --sidebar-hover: color-mix(in srgb, #182a33 7%, transparent);
+      --sidebar-active: color-mix(in srgb, #216f8b 12%, transparent);
       --hover-overlay: color-mix(in srgb, #182a33 6%, transparent);
       --track-bg: color-mix(in srgb, #182a33 9%, transparent);
     }
@@ -81,6 +84,9 @@
       --accent-subtle: color-mix(in srgb, #216f8b 12%, transparent);
       --success: #2b806f; --warning: #9a6b2e; --danger: #b34e58;
       --card-bg: #fbfcfd; --card-border: #c7d8df; --dropdown-bg: #fbfcfd;
+      --sidebar-bg: #dfe9ee;
+      --sidebar-hover: color-mix(in srgb, #182a33 7%, transparent);
+      --sidebar-active: color-mix(in srgb, #216f8b 12%, transparent);
       --hover-overlay: color-mix(in srgb, #182a33 6%, transparent);
       --track-bg: color-mix(in srgb, #182a33 9%, transparent);
     }
@@ -95,6 +101,9 @@
       --accent-subtle: color-mix(in srgb, #c6a878 12%, transparent);
       --success: #67b58a; --warning: #d39a57; --danger: #e27d76;
       --card-bg: #222631; --card-border: #343946; --dropdown-bg: #222631;
+      --sidebar-bg: #1a1d24;
+      --sidebar-hover: color-mix(in srgb, #f1eee8 7%, transparent);
+      --sidebar-active: color-mix(in srgb, #c6a878 12%, transparent);
       --hover-overlay: color-mix(in srgb, #f1eee8 6%, transparent);
       --track-bg: color-mix(in srgb, #f1eee8 10%, transparent);
     }
@@ -109,6 +118,9 @@
       --accent-subtle: color-mix(in srgb, #317b66 12%, transparent);
       --success: #2e8061; --warning: #a87539; --danger: #b94e48;
       --card-bg: #fafcf9; --card-border: #cbd9cf; --dropdown-bg: #fafcf9;
+      --sidebar-bg: #e5ece6;
+      --sidebar-hover: color-mix(in srgb, #24332d 7%, transparent);
+      --sidebar-active: color-mix(in srgb, #317b66 12%, transparent);
       --hover-overlay: color-mix(in srgb, #24332d 6%, transparent);
       --track-bg: color-mix(in srgb, #24332d 9%, transparent);
     }
@@ -123,6 +135,9 @@
       --accent-subtle: color-mix(in srgb, #c26b8e 12%, transparent);
       --success: #79b89d; --warning: #d3a163; --danger: #e4888d;
       --card-bg: #382839; --card-border: #50384f; --dropdown-bg: #382839;
+      --sidebar-bg: #2b2130;
+      --sidebar-hover: color-mix(in srgb, #f4edf4 7%, transparent);
+      --sidebar-active: color-mix(in srgb, #c26b8e 12%, transparent);
       --hover-overlay: color-mix(in srgb, #f4edf4 6%, transparent);
       --track-bg: color-mix(in srgb, #f4edf4 10%, transparent);
     }
@@ -153,19 +168,224 @@
       scrollbar-gutter: stable;
     }
 
+    /* 单侧栏 + 主内容区双栏壳（桌面端左栏 sticky，窄屏自动折叠回顶栏） */
+    .app-layout {
+      display: flex;
+      min-height: 100dvh;
+    }
+
+    .app-sidebar {
+      width: 212px;
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+      overflow-y: auto;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      padding: 0 10px 14px;
+    }
+
+    .sidebar-brand {
+      height: 60px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-brand-mark {
+      width: 20px;
+      height: 20px;
+      border-radius: var(--radius-sm);
+      background: var(--accent);
+      color: var(--accent-on-solid);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .sidebar-brand-name {
+      font-size: var(--type-body);
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sidebar-nav-btn {
+      appearance: none;
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: var(--radius-control);
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: var(--type-control);
+      font-weight: 500;
+      line-height: 1.4;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      text-align: left;
+      transition: background var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+    }
+
+    .sidebar-nav-btn:hover {
+      background: var(--sidebar-hover);
+      color: var(--text-primary);
+    }
+
+    .sidebar-nav-btn:focus-visible,
+    .sidebar-tier-btn:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
+    }
+
+    .sidebar-nav-btn[aria-selected="true"] {
+      background: var(--sidebar-active);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .sidebar-icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      color: var(--text-muted);
+      transition: color var(--motion-fast) var(--motion-ease);
+    }
+
+    .sidebar-nav-btn[aria-selected="true"] .sidebar-icon {
+      color: var(--accent-fg);
+    }
+
+    .nav-label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .nav-count {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: var(--type-meta);
+      font-weight: 500;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 18px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .sidebar-section {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sidebar-section[hidden] {
+      display: none;
+    }
+
+    .sidebar-section-label {
+      padding: 0 10px 6px;
+      font-size: var(--type-meta);
+      font-weight: 500;
+      color: var(--text-muted);
+      line-height: var(--line-height-meta);
+    }
+
+    .sidebar-tier-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sidebar-tier-btn {
+      appearance: none;
+      width: 100%;
+      height: 32px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: var(--radius-control);
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: var(--type-caption);
+      font-weight: 400;
+      line-height: 1.4;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      text-align: left;
+      transition: background var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+    }
+
+    .sidebar-tier-btn:hover {
+      background: var(--sidebar-hover);
+      color: var(--text-primary);
+    }
+
+    .sidebar-tier-btn[data-in-view="true"] {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .tier-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: var(--radius-full);
+      flex-shrink: 0;
+    }
+
+    .sidebar-tier-btn .tier-dot {
+      margin: 0 4px;
+    }
+
+    .tier-dot.is-abundant { background: var(--success); }
+    .tier-dot.is-low { background: var(--warning); }
+    .tier-dot.is-critical { background: var(--danger); }
+    .tier-dot.is-cooling { background: transparent; border: 1.5px solid var(--warning); }
+    .tier-dot.is-issue { background: var(--text-muted); }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .app-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
     .page-shell {
-      max-width: 720px;
+      width: 100%;
+      max-width: 780px;
       margin: 0 auto;
-      padding: 20px 24px 64px;
+      padding: 14px 28px 64px;
       transition: max-width var(--motion-normal) var(--motion-ease);
-    }
-
-    @media (min-width: 1040px) {
-      .page-shell { max-width: 1160px; }
-    }
-
-    @media (min-width: 1560px) {
-      .page-shell { max-width: 1520px; }
     }
 
     /* 吸顶冻结顶栏：滚动时浮层毛玻璃 + 轻底线，顶部静止时无缝融入画布 */
@@ -185,9 +405,11 @@
     }
 
     .page-header {
-      max-width: 720px;
+      width: 100%;
+      max-width: 780px;
       margin: 0 auto;
-      padding: 18px 24px 14px;
+      min-height: 60px;
+      padding: 12px 28px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -195,20 +417,69 @@
       transition: max-width var(--motion-normal) var(--motion-ease);
     }
 
-    @media (min-width: 1040px) {
-      .page-header { max-width: 1160px; }
+    .page-view-title {
+      margin: 0;
+      font-size: var(--type-title);
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: var(--line-height-title);
+      letter-spacing: -0.01em;
     }
 
-    @media (min-width: 1560px) {
-      .page-header { max-width: 1520px; }
+    .action-btn.mobile-only-btn {
+      display: none;
     }
 
-    /* 对齐 mrcap-ui TabStrip (variant="surface")：无外层灰框 */
+    .mobile-tab-bar {
+      display: none;
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 0 16px 10px;
+    }
+
+    @media (min-width: 1120px) {
+      .page-shell,
+      .page-header {
+        max-width: 1180px;
+      }
+    }
+
+    @media (min-width: 1580px) {
+      .page-shell,
+      .page-header {
+        max-width: 1480px;
+      }
+    }
+
+    @media (max-width: 859px) {
+      .app-sidebar {
+        display: none;
+      }
+      .action-btn.mobile-only-btn {
+        display: inline-flex;
+      }
+      .mobile-tab-bar {
+        display: block;
+      }
+      .page-header {
+        min-height: 52px;
+        padding: 12px 16px 8px;
+      }
+      .page-shell {
+        padding: 12px 16px 64px;
+      }
+    }
+
+    /* 窄屏顶部 TabStrip（对齐 mrcap-ui TabStrip variant="surface"） */
     .tab-strip {
-      display: inline-flex;
+      display: flex;
       align-items: center;
       gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
+    .tab-strip::-webkit-scrollbar { display: none; }
 
     .tab-btn {
       appearance: none;
@@ -220,12 +491,14 @@
       font-size: var(--type-control);
       font-weight: 500;
       line-height: 1;
-      padding: 0 12px;
+      padding: 0 11px;
       border-radius: var(--radius-control);
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: background var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
     }
 
@@ -615,21 +888,21 @@
       margin-top: 12px;
     }
 
-    /* 平等账号响应式网格：默认单列，宽屏/全屏两列，超宽屏三列 */
+    /* 平等账号响应式网格：默认单列，右侧可用宽足够时自动切 2 列 / 3 列 */
     .account-stack {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 14px;
     }
 
-    @media (min-width: 1040px) {
+    @media (min-width: 1120px) {
       .account-stack {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 16px;
       }
     }
 
-    @media (min-width: 1560px) {
+    @media (min-width: 1580px) {
       .account-stack:not(.is-current-tab) {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
@@ -644,10 +917,11 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
+      scroll-margin-top: 76px;
     }
 
     .group-section + .group-section {
-      margin-top: 12px;
+      margin-top: 14px;
     }
 
     .group-heading {
@@ -657,7 +931,7 @@
       margin: 0 2px;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
     }
 
     .group-grid {
@@ -666,14 +940,14 @@
       gap: 14px;
     }
 
-    @media (min-width: 1040px) {
+    @media (min-width: 1120px) {
       .group-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 16px;
       }
     }
 
-    @media (min-width: 1560px) {
+    @media (min-width: 1580px) {
       .group-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
@@ -1003,43 +1277,93 @@
     .toast.show { opacity: 1; transform: translateY(0); }
 
     @media (max-width: 639px), (pointer: coarse) {
-      .action-btn, .tab-btn, .popover-item, .popover-theme-btn { min-height: 44px; }
+      .action-btn, .tab-btn, .sidebar-nav-btn { min-height: 44px; }
       .text-field, .select-field { min-height: 44px; font-size: max(16px, var(--type-body)); }
-      .page-header { padding: 12px 16px; }
-      .page-shell { padding: 14px 16px 64px; }
+      .page-header { padding: 12px 16px 8px; }
+      .page-shell { padding: 12px 16px 64px; }
     }
   </style>
 </head>
 <body>
   <div class="sync-progress" id="syncProgress" aria-hidden="true"><div class="sync-progress-bar"></div></div>
-  <div class="sticky-header-wrap" id="stickyHeader">
-    <header class="page-header">
-      <div class="tab-strip" role="tablist" aria-label="视图切换">
-        <button class="tab-btn" role="tab" id="tabCurrent" data-tab="current" aria-selected="true" type="button">
-          当前使用
+
+  <div class="app-layout">
+    <aside class="app-sidebar" aria-label="主导航">
+      <div class="sidebar-brand">
+        <span class="sidebar-brand-mark" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
+            <rect x="1.5" y="3" width="11" height="2.4" rx="1.2" fill="currentColor"/>
+            <rect x="1.5" y="8.6" width="7.2" height="2.4" rx="1.2" fill="currentColor" opacity="0.72"/>
+          </svg>
+        </span>
+        <span class="sidebar-brand-name">Quota Board</span>
+      </div>
+
+      <nav class="sidebar-nav" role="tablist" aria-label="视图切换">
+        <button class="sidebar-nav-btn" role="tab" data-tab="current" aria-selected="true" type="button">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg>
+          <span class="nav-label">当前使用</span>
         </button>
-        <button class="tab-btn" role="tab" id="tabAll" data-tab="all" aria-selected="false" type="button">
-          全部
+        <button class="sidebar-nav-btn" role="tab" data-tab="all" aria-selected="false" type="button">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="nav-label">全部</span>
+          <span class="nav-count" id="navCountAll"></span>
         </button>
-        <button class="tab-btn" role="tab" id="tabAgy" data-tab="agy" aria-selected="false" type="button">
+        <button class="sidebar-nav-btn" role="tab" data-tab="agy" aria-selected="false" type="button">
           <img class="brand-logo" src="/assets/antigravity.svg" alt="" aria-hidden="true" />
-          Antigravity
+          <span class="nav-label">Antigravity</span>
+          <span class="nav-count" id="navCountAgy"></span>
         </button>
-        <button class="tab-btn" role="tab" id="tabCodex" data-tab="codex" aria-selected="false" type="button">
+        <button class="sidebar-nav-btn" role="tab" data-tab="codex" aria-selected="false" type="button">
           <svg class="brand-logo" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M21.55 10.004a5.416 5.416 0 00-.478-4.501c-1.217-2.09-3.662-3.166-6.05-2.66A5.59 5.59 0 0010.831 1C8.39.995 6.224 2.546 5.473 4.838A5.553 5.553 0 001.76 7.496a5.487 5.487 0 00.691 6.5 5.416 5.416 0 00.477 4.502c1.217 2.09 3.662 3.165 6.05 2.66A5.586 5.586 0 0013.168 23c2.443.006 4.61-1.546 5.361-3.84a5.553 5.553 0 003.715-2.66 5.488 5.488 0 00-.693-6.497v.001zm-8.381 11.558a4.199 4.199 0 01-2.675-.954c.034-.018.093-.05.132-.074l4.44-2.53a.71.71 0 00.364-.623v-6.176l1.877 1.069c.02.01.033.029.036.05v5.115c-.003 2.274-1.87 4.118-4.174 4.123zM4.192 17.78a4.059 4.059 0 01-.498-2.763c.032.02.09.055.131.078l4.44 2.53c.225.13.504.13.73 0l5.42-3.088v2.138a.068.068 0 01-.027.057L9.9 19.288c-1.999 1.136-4.552.46-5.707-1.51h-.001zM3.023 8.216A4.15 4.15 0 015.198 6.41l-.002.151v5.06a.711.711 0 00.364.624l5.42 3.087-1.876 1.07a.067.067 0 01-.063.005l-4.489-2.559c-1.995-1.14-2.679-3.658-1.53-5.63h.001zm15.417 3.54l-5.42-3.088L14.896 7.6a.067.067 0 01.063-.006l4.489 2.557c1.998 1.14 2.683 3.662 1.529 5.633a4.163 4.163 0 01-2.174 1.807V12.38a.71.71 0 00-.363-.623zm1.867-2.773a6.04 6.04 0 00-.132-.078l-4.44-2.53a.731.731 0 00-.729 0l-5.42 3.088V7.325a.068.068 0 01.027-.057L14.1 4.713c2-1.137 4.555-.46 5.707 1.513.487.833.664 1.809.499 2.757h.001zm-11.741 3.81l-1.877-1.068a.065.065 0 01-.036-.051V6.559c.001-2.277 1.873-4.122 4.181-4.12.976 0 1.92.338 2.671.954-.034.018-.092.05-.131.073l-4.44 2.53a.71.71 0 00-.365.623l-.003 6.173v.002zm1.02-2.168L12 9.25l2.414 1.375v2.75L12 14.75l-2.415-1.375v-2.75z"/></svg>
-          Codex
+          <span class="nav-label">Codex</span>
+          <span class="nav-count" id="navCountCodex"></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section" id="sidebarHealthSection" hidden>
+        <div class="sidebar-section-label">额度分档</div>
+        <div class="sidebar-tier-list" id="sidebarHealthList"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="sidebar-nav-btn" id="btnSettingsSidebar" type="button">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+          <span class="nav-label">设置</span>
+          <span class="update-dot settings-update-dot" style="margin-left:auto" aria-hidden="true"></span>
         </button>
       </div>
+    </aside>
 
-      <div class="header-actions">
-        <button class="action-btn variant-solid" id="btnSync" type="button">同步</button>
-        <button class="action-btn" id="btnSettings" type="button">设置<span class="update-dot" id="settingsUpdateDot" aria-hidden="true"></span></button>
+    <div class="app-main">
+      <div class="sticky-header-wrap" id="stickyHeader">
+        <header class="page-header">
+          <h1 class="page-view-title" id="viewTitle">当前使用</h1>
+          <div class="header-actions">
+            <button class="action-btn variant-solid" id="btnSync" type="button">同步</button>
+            <button class="action-btn mobile-only-btn" id="btnSettingsMobile" type="button">设置<span class="update-dot settings-update-dot" aria-hidden="true"></span></button>
+          </div>
+        </header>
+        <div class="mobile-tab-bar">
+          <div class="tab-strip" role="tablist" aria-label="视图切换">
+            <button class="tab-btn" role="tab" data-tab="current" aria-selected="true" type="button">当前使用</button>
+            <button class="tab-btn" role="tab" data-tab="all" aria-selected="false" type="button">全部</button>
+            <button class="tab-btn" role="tab" data-tab="agy" aria-selected="false" type="button">
+              <img class="brand-logo" src="/assets/antigravity.svg" alt="" aria-hidden="true" />
+              Antigravity
+            </button>
+            <button class="tab-btn" role="tab" data-tab="codex" aria-selected="false" type="button">
+              <svg class="brand-logo" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M21.55 10.004a5.416 5.416 0 00-.478-4.501c-1.217-2.09-3.662-3.166-6.05-2.66A5.59 5.59 0 0010.831 1C8.39.995 6.224 2.546 5.473 4.838A5.553 5.553 0 001.76 7.496a5.487 5.487 0 00.691 6.5 5.416 5.416 0 00.477 4.502c1.217 2.09 3.662 3.165 6.05 2.66A5.586 5.586 0 0013.168 23c2.443.006 4.61-1.546 5.361-3.84a5.553 5.553 0 003.715-2.66 5.488 5.488 0 00-.693-6.497v.001zm-8.381 11.558a4.199 4.199 0 01-2.675-.954c.034-.018.093-.05.132-.074l4.44-2.53a.71.71 0 00.364-.623v-6.176l1.877 1.069c.02.01.033.029.036.05v5.115c-.003 2.274-1.87 4.118-4.174 4.123zM4.192 17.78a4.059 4.059 0 01-.498-2.763c.032.02.09.055.131.078l4.44 2.53c.225.13.504.13.73 0l5.42-3.088v2.138a.068.068 0 01-.027.057L9.9 19.288c-1.999 1.136-4.552.46-5.707-1.51h-.001zM3.023 8.216A4.15 4.15 0 015.198 6.41l-.002.151v5.06a.711.711 0 00.364.624l5.42 3.087-1.876 1.07a.067.067 0 01-.063.005l-4.489-2.559c-1.995-1.14-2.679-3.658-1.53-5.63h.001zm15.417 3.54l-5.42-3.088L14.896 7.6a.067.067 0 01.063-.006l4.489 2.557c1.998 1.14 2.683 3.662 1.529 5.633a4.163 4.163 0 01-2.174 1.807V12.38a.71.71 0 00-.363-.623zm1.867-2.773a6.04 6.04 0 00-.132-.078l-4.44-2.53a.731.731 0 00-.729 0l-5.42 3.088V7.325a.068.068 0 01.027-.057L14.1 4.713c2-1.137 4.555-.46 5.707 1.513.487.833.664 1.809.499 2.757h.001zm-11.741 3.81l-1.877-1.068a.065.065 0 01-.036-.051V6.559c.001-2.277 1.873-4.122 4.181-4.12.976 0 1.92.338 2.671.954-.034.018-.092.05-.131.073l-4.44 2.53a.71.71 0 00-.365.623l-.003 6.173v.002zm1.02-2.168L12 9.25l2.414 1.375v2.75L12 14.75l-2.415-1.375v-2.75z"/></svg>
+              Codex
+            </button>
+          </div>
+        </div>
       </div>
-    </header>
-  </div>
 
-  <div class="page-shell">
-    <main class="account-stack" id="accountStack"></main>
+      <div class="page-shell">
+        <main class="account-stack" id="accountStack"></main>
+      </div>
+    </div>
   </div>
 
   <!-- 设置弹窗（常规 / 关于） -->
@@ -1209,7 +1533,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.5", changelog: [] };
+    let appInfo = { version: "0.3.6", changelog: [] };
     let latestUpdateInfo = null;
     const savedTab = localStorage.getItem(TAB_KEY);
     let activeTab = ["current", "all", "agy", "codex"].includes(savedTab) ? savedTab : "current";
@@ -1319,17 +1643,122 @@
       });
     }
 
-    function setActiveTab(tab) {
+    const VIEW_TITLES = {
+      current: "当前使用",
+      all: "全部",
+      agy: "Antigravity",
+      codex: "Codex",
+    };
+
+    const HEALTH_TIERS = [
+      { key: "abundant", label: "充足", fullTitle: "充足" },
+      { key: "low", label: "余量偏低", fullTitle: "余量偏低" },
+      { key: "critical", label: "即将耗尽", fullTitle: "即将耗尽" },
+      { key: "cooling", label: "冷却中", fullTitle: "冷却中 / 耗尽" },
+      { key: "issue", label: "异常 / 未同步", fullTitle: "异常 / 未同步" },
+    ];
+
+    let lastHealthSig = "";
+
+    function setActiveTab(tab, keepScroll = false) {
       activeTab = ["current", "all", "agy", "codex"].includes(tab) ? tab : "current";
       localStorage.setItem(TAB_KEY, activeTab);
-      document.querySelectorAll(".tab-btn").forEach((btn) => {
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
         btn.setAttribute("aria-selected", btn.dataset.tab === activeTab ? "true" : "false");
       });
+      const titleEl = document.getElementById("viewTitle");
+      if (titleEl) titleEl.textContent = VIEW_TITLES[activeTab] || "当前使用";
+      if (!keepScroll) window.scrollTo({ top: 0, behavior: "instant" });
       render();
+      updateSidebarHealthSpy();
     }
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
+    document.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
     });
+
+    function jumpToHealthGroup(groupKey) {
+      if (activeTab !== "all") {
+        setActiveTab("all", true);
+      }
+      requestAnimationFrame(() => {
+        const el = document.getElementById("group-" + groupKey);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    }
+
+    function updateSidebarSummary(agyList, codexList, now) {
+      const total = agyList.length + codexList.length;
+      const setCount = (id, n) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const next = n > 0 ? String(n) : "";
+        if (el.textContent !== next) el.textContent = next;
+      };
+      setCount("navCountAll", total);
+      setCount("navCountAgy", agyList.length);
+      setCount("navCountCodex", codexList.length);
+
+      const sectionEl = document.getElementById("sidebarHealthSection");
+      const listEl = document.getElementById("sidebarHealthList");
+      if (!sectionEl || !listEl) return;
+
+      if (total === 0) {
+        sectionEl.hidden = true;
+        lastHealthSig = "";
+        return;
+      }
+
+      const counts = { abundant: 0, low: 0, critical: 0, cooling: 0, issue: 0 };
+      agyList.forEach((acc) => { counts[getEffectiveQuota(acc, now).group]++; });
+      codexList.forEach((acc) => { counts[getEffectiveQuota(acc, now).group]++; });
+
+      const activeTiers = HEALTH_TIERS.filter((t) => counts[t.key] > 0);
+      if (!activeTiers.length) {
+        sectionEl.hidden = true;
+        lastHealthSig = "";
+        return;
+      }
+
+      sectionEl.hidden = false;
+      const sig = activeTiers.map((t) => `${t.key}:${counts[t.key]}`).join("|");
+      if (sig !== lastHealthSig) {
+        lastHealthSig = sig;
+        listEl.innerHTML = activeTiers.map((t) => `
+          <button class="sidebar-tier-btn" type="button" data-jump-group="${t.key}">
+            <span class="tier-dot is-${t.key}" aria-hidden="true"></span>
+            <span class="nav-label">${t.label}</span>
+            <span class="nav-count">${counts[t.key]}</span>
+          </button>
+        `).join("");
+        listEl.querySelectorAll("[data-jump-group]").forEach((btn) => {
+          btn.addEventListener("click", () => jumpToHealthGroup(btn.dataset.jumpGroup));
+        });
+        updateSidebarHealthSpy();
+      }
+    }
+
+    function updateSidebarHealthSpy() {
+      const btns = document.querySelectorAll("#sidebarHealthList .sidebar-tier-btn");
+      if (!btns.length) return;
+      if (activeTab !== "all") {
+        btns.forEach((b) => b.removeAttribute("data-in-view"));
+        return;
+      }
+      const sections = Array.from(document.querySelectorAll(".group-section[data-group]"));
+      if (!sections.length) return;
+      let currentKey = sections[0].dataset.group;
+      for (const sec of sections) {
+        if (sec.getBoundingClientRect().top <= 108) {
+          currentKey = sec.dataset.group;
+        }
+      }
+      btns.forEach((b) => {
+        if (b.dataset.jumpGroup === currentKey) b.setAttribute("data-in-view", "true");
+        else b.removeAttribute("data-in-view");
+      });
+    }
 
     function switchSettingsTab(tab) {
       const isAbout = tab === "about";
@@ -1343,15 +1772,18 @@
       btn.addEventListener("click", () => switchSettingsTab(btn.dataset.settingsTab));
     });
 
-    document.getElementById("btnSettings").addEventListener("click", () => {
+    function openSettingsDialog() {
       switchSettingsTab(latestUpdateInfo?.hasUpdate ? "about" : "general");
       openModal("settingsModal");
-    });
+    }
+    document.getElementById("btnSettingsSidebar").addEventListener("click", openSettingsDialog);
+    document.getElementById("btnSettingsMobile").addEventListener("click", openSettingsDialog);
 
     let scrollIdleTimer = null;
     const stickyHeaderEl = document.getElementById("stickyHeader");
     window.addEventListener("scroll", () => {
       stickyHeaderEl.classList.toggle("is-scrolled", window.scrollY > 4);
+      updateSidebarHealthSpy();
       document.documentElement.setAttribute("data-scrolling", "true");
       clearTimeout(scrollIdleTimer);
       scrollIdleTimer = setTimeout(() => document.documentElement.setAttribute("data-scrolling", "idle"), 750);
@@ -1410,14 +1842,14 @@
           return;
         }
         if (info.hasUpdate) {
-          document.getElementById("settingsUpdateDot").classList.add("show");
+          document.querySelectorAll(".settings-update-dot").forEach((el) => el.classList.add("show"));
           statusEl.textContent = `有新版本可用：v${info.latestVersion}`;
           const ignored = localStorage.getItem(IGNORED_VER_KEY);
           if (manual || ignored !== info.latestVersion) {
             openUpdateModal(info);
           }
         } else {
-          document.getElementById("settingsUpdateDot").classList.remove("show");
+          document.querySelectorAll(".settings-update-dot").forEach((el) => el.classList.remove("show"));
           statusEl.textContent = `当前已是最新版本（v${info.currentVersion}）`;
           if (manual) showToast("当前已是最新版本");
         }
@@ -1752,6 +2184,7 @@
       stack.classList.toggle("is-current-tab", activeTab === "current");
       const agyList = Array.isArray(state.accounts) ? state.accounts : [];
       const codexList = Array.isArray(state.codexAccounts) ? state.codexAccounts : [];
+      updateSidebarSummary(agyList, codexList, now);
 
       if (activeTab === "current") {
         const activeAgy = agyList.find((a) => a.active) || agyList[0] || null;
@@ -1838,13 +2271,14 @@
         ].filter((g) => g.items.length > 0);
 
         stack.innerHTML = groups.map((g) => `
-          <section class="group-section">
-            <h2 class="group-heading">${g.title}（${g.items.length}）</h2>
+          <section class="group-section" id="group-${g.key}" data-group="${g.key}">
+            <h2 class="group-heading"><span class="tier-dot is-${g.key}" aria-hidden="true"></span>${g.title}（${g.items.length}）</h2>
             <div class="group-grid">
               ${g.items.map((x) => renderAccountCard(x.acc, x.scope, now, false)).join("")}
             </div>
           </section>
         `).join("");
+        updateSidebarHealthSpy();
         checkRecoveryNotifications(now);
         return;
       }
@@ -1855,7 +2289,7 @@
       if (!rawList.length) {
         const hint = isCodex
           ? "在 Codex 客户端或终端 codex login 登录后，点同步自动收录，后续可在此一键切换。"
-          : "在 Antigravity 官方客户端登录后，点同步自动收录（需先安装官方 agy CLI，详见右上角「设置」）。";
+          : "在 Antigravity 官方客户端登录后，点同步自动收录（需先安装官方 agy CLI，详见「设置」）。";
         stack.innerHTML = `
           <div class="empty-surface">
             <span>尚未同步任何 ${isCodex ? "Codex" : "Antigravity"} 账号</span>

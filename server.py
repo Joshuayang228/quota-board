@@ -39,10 +39,27 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.5"
+APP_VERSION = "0.3.6"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.6",
+        "date": "2026-12-19",
+        "items": [
+            "全新单左侧栏导航布局：集中承接「当前使用 / 全部 / Antigravity / Codex」视图切换与账号计数，「设置」沉至侧栏底部",
+            "新增侧栏「额度分档」实时目录：任意视图下直览全池各分档数量，点击一键跳转至「全部」对应分组并平滑定位",
+            "补齐四套主题侧栏语义配色，右侧吸顶顶栏聚焦唯一视图标题与主操作「同步」，窄屏（<860px）自动折叠回顶部导航",
+        ],
+    },
+    {
+        "version": "0.3.5",
+        "date": "2026-12-19",
+        "items": [
+            "「全部」页签细化健康分档：充足（≥50%）/ 余量偏低（20%–49%）/ 即将耗尽（<20%）/ 冷却中·耗尽 / 异常·未同步",
+            "同分账号优先将最快刷新的账号排在前面",
+        ],
+    },
     {
         "version": "0.2.0",
         "date": "2026-12-19",
