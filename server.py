@@ -86,7 +86,7 @@ def _match_platform_asset(assets: list[dict]) -> str | None:
 
 
 def check_github_update() -> dict:
-    """检查 GitHub Releases 最新版本（6 秒超时，网络失败静默降级）。"""
+    """检查 GitHub Releases 最新版本（API 限流时自动回退 releases/latest 重定向，6 秒超时）。"""
     api_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
     req = urllib.request.Request(
         api_url,
@@ -99,31 +99,56 @@ def check_github_update() -> dict:
     try:
         with urllib.request.urlopen(req, timeout=6) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
-    except Exception as exc:
+        tag = str(data.get("tag_name") or "").strip()
+        latest_ver = tag.lstrip("vV") or APP_VERSION
+        has_update = _parse_semver(latest_ver) > _parse_semver(APP_VERSION)
+        release_url = data.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases"
+        download_url = _match_platform_asset(data.get("assets") or []) or release_url
         return {
-            "ok": False,
+            "ok": True,
             "currentVersion": APP_VERSION,
-            "hasUpdate": False,
-            "error": str(exc),
+            "latestVersion": latest_ver,
+            "tagName": tag or f"v{latest_ver}",
+            "hasUpdate": has_update,
+            "releaseUrl": release_url,
+            "downloadUrl": download_url,
+            "releaseNotes": (data.get("body") or "").strip(),
+            "publishedAt": data.get("published_at") or "",
         }
-
-    tag = str(data.get("tag_name") or "").strip()
-    latest_ver = tag.lstrip("vV") or APP_VERSION
-    has_update = _parse_semver(latest_ver) > _parse_semver(APP_VERSION)
-    release_url = data.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases"
-    download_url = _match_platform_asset(data.get("assets") or []) or release_url
-
-    return {
-        "ok": True,
-        "currentVersion": APP_VERSION,
-        "latestVersion": latest_ver,
-        "tagName": tag or f"v{latest_ver}",
-        "hasUpdate": has_update,
-        "releaseUrl": release_url,
-        "downloadUrl": download_url,
-        "releaseNotes": (data.get("body") or "").strip(),
-        "publishedAt": data.get("published_at") or "",
-    }
+    except Exception:
+        # 回退方案：走 github.com/releases/latest 重定向解析最新 tag（不受 API 限流影响）
+        try:
+            web_req = urllib.request.Request(
+                f"https://github.com/{GITHUB_REPO}/releases/latest",
+                headers={"User-Agent": f"quota-board/{APP_VERSION}"},
+                method="HEAD",
+            )
+            with urllib.request.urlopen(web_req, timeout=6) as resp:
+                final_url = resp.geturl()
+            m = re.search(r"/releases/tag/([^/?#]+)", final_url)
+            if not m:
+                raise ValueError("未解析到最新 Release 标签")
+            tag = m.group(1)
+            latest_ver = tag.lstrip("vV") or APP_VERSION
+            has_update = _parse_semver(latest_ver) > _parse_semver(APP_VERSION)
+            return {
+                "ok": True,
+                "currentVersion": APP_VERSION,
+                "latestVersion": latest_ver,
+                "tagName": tag,
+                "hasUpdate": has_update,
+                "releaseUrl": final_url,
+                "downloadUrl": final_url,
+                "releaseNotes": "",
+                "publishedAt": "",
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "currentVersion": APP_VERSION,
+                "hasUpdate": False,
+                "error": str(exc),
+            }
 
 
 def build_demo_data() -> dict:
