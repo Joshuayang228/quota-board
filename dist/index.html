@@ -1602,7 +1602,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.10", changelog: [] };
+    let appInfo = { version: "0.3.11", changelog: [] };
     let latestUpdateInfo = null;
     let isUpdatingApp = false;
     let updateProgressUnlisten = null;
@@ -2110,24 +2110,8 @@
     }
 
     function getEffectiveQuota(acc, now = Date.now()) {
-      if (acc.expired) {
-        return {
-          recorded: true,
-          fPct: Number.isFinite(acc.fiveHourPct) ? acc.fiveHourPct : null,
-          fRemainMs: 0, fRecovered: false,
-          wPct: Number.isFinite(acc.weeklyPct) ? acc.weeklyPct : null,
-          wRemainMs: 0, wRecovered: false,
-          tpFPct: null, tpWPct: null,
-          group: "issue",
-          usableScore: -1,
-          effectiveWaitMs: Number.MAX_SAFE_INTEGER,
-          toneClass: "tone-danger",
-          statusText: "凭据过期",
-        };
-      }
-
       const recorded = !!acc.lastRecordedAt;
-      if (!recorded) {
+      if (!recorded && !acc.expired) {
         return {
           recorded: false,
           fPct: null, fRemainMs: 0, fRecovered: false,
@@ -2159,6 +2143,20 @@
       if (tpFPct !== null && acc.thirdPartyFiveHourResetAt && now >= acc.thirdPartyFiveHourResetAt) tpFPct = 100;
       let tpWPct = Number.isFinite(acc.thirdPartyWeeklyPct) ? acc.thirdPartyWeeklyPct : null;
       if (tpWPct !== null && acc.thirdPartyWeeklyResetAt && now >= acc.thirdPartyWeeklyResetAt) tpWPct = 100;
+
+      if (acc.expired) {
+        return {
+          recorded: recorded || fPct !== null || wPct !== null,
+          fPct, fRemainMs, fRecovered,
+          wPct, wRemainMs, wRecovered,
+          tpFPct, tpWPct,
+          group: "issue",
+          usableScore: -1,
+          effectiveWaitMs: Number.MAX_SAFE_INTEGER,
+          toneClass: "tone-danger",
+          statusText: "凭据过期",
+        };
+      }
 
       // 木桶瓶颈算法：5 小时与每周同时约束真实可用度
       const hasF = fPct !== null;
@@ -2236,8 +2234,10 @@
           rightTime = formatClockTime(resetAt);
         } else if (recovered) {
           leftTimer = `<span class="timer-recovered">已恢复满血</span>`;
-        } else {
+        } else if (pct >= 100) {
           leftTimer = "当前满血";
+        } else {
+          leftTimer = "暂无刷新时间";
         }
       }
 

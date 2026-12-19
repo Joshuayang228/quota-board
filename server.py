@@ -39,10 +39,17 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.10"
+APP_VERSION = "0.3.11"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.11",
+        "date": "2026-12-19",
+        "items": [
+            "修复账号凭据过期后倒计时停止、且非满血额度误显示「当前满血」的问题",
+        ],
+    },
     {
         "version": "0.3.10",
         "date": "2026-12-19",

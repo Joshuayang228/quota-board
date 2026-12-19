@@ -741,6 +741,14 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.11",
+                "date": "2026-12-19",
+                "items": [
+                    "修复账号凭据过期后倒计时停止、且 0% / 53% 错误显示「当前满血」的问题：凭据过期状态下依然按已记录重置时间继续实时倒计时并在到点自动恢复满血",
+                    "修正缺少重置时间戳但额度不足 100% 时的文案显示，不再误报「当前满血」"
+                ]
+            },
+            {
                 "version": "0.3.10",
                 "date": "2026-12-19",
                 "items": [

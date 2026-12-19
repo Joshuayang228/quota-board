@@ -1,6 +1,6 @@
 [package]
 name = "quota-board"
-version = "0.3.10"
+version = "0.3.11"
 description = "Zero-dependency local multi-account quota dashboard for Google Antigravity and OpenAI Codex"
 authors = ["Joshuayang228"]
 license = "MIT"
