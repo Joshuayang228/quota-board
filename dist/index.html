@@ -1590,7 +1590,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.13", changelog: [] };
+    let appInfo = { version: "0.3.14", changelog: [] };
     let latestUpdateInfo = null;
     let isUpdatingApp = false;
     let updateProgressUnlisten = null;
@@ -2558,10 +2558,12 @@
             } else if (inferred === "Free") {
               targetAcc.tier = "Free";
               targetAcc.tierCustomized = false;
-            } else if (normalizeTierValue(targetAcc.tier, "agy") === "Free") {
-              // 原免费号已升级为付费档（返回了 5h / Claude 额度桶），清除过期的 Free 标注
-              targetAcc.tier = "";
-              targetAcc.tierCustomized = false;
+            } else if (inferred) {
+              const curTier = normalizeTierValue(targetAcc.tier, "agy");
+              if (!targetAcc.tierCustomized || !curTier || curTier === "Free") {
+                targetAcc.tier = inferred;
+                targetAcc.tierCustomized = false;
+              }
             }
             state.accounts.forEach((a) => { a.active = (a.id === targetAcc.id); });
             const { inferredTier, ...quotaFields } = agyRes.quota;

@@ -270,12 +270,11 @@ fn parse_agy_usage(stdout: &str) -> Result<Value, String> {
     let (tpw_pct, tpw_reset) = extract("3p-weekly");
     let (tp5_pct, tp5_reset) = extract("3p-5h");
 
-    // agy usage --json 不直接返回套餐名：无 5h 桶且无 3p 桶时可确定为 Free/Starter 档；
-    // 付费档（Pro/Ultra/Team）无法单凭 buckets 细分，返回 None 由用户按需在编辑里标注，绝不瞎猜。
-    let inferred_tier: Option<&str> = if g5_pct.is_none() && tpw_pct.is_none() && tp5_pct.is_none() {
-        Some("Free")
+    // 无 5h 桶且无 3p 桶时确定为 Free；存在付费桶时默认按 Google AI Pro 标注（用户如为 Ultra/Team 可在编辑中手动修改并持久化保留）。
+    let inferred_tier: &str = if g5_pct.is_none() && tpw_pct.is_none() && tp5_pct.is_none() {
+        "Free"
     } else {
-        None
+        "Google AI Pro"
     };
 
     Ok(json!({
@@ -1094,6 +1093,13 @@ fn get_app_info() -> Value {
         "repoUrl": format!("https://github.com/{GITHUB_REPO}"),
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
+            {
+                "version": "0.3.14",
+                "date": "2026-12-20",
+                "items": [
+                    "Antigravity 同步检测到付费额度（含 5 小时与 Claude/GPT 桶）时默认自动标注为 Pro，从 Free 升级或未标注账号同步后自动补齐；手动改过 Ultra/Team 等档位仍永久保留"
+                ]
+            },
             {
                 "version": "0.3.13",
                 "date": "2026-12-20",

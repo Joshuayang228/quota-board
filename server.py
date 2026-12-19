@@ -39,10 +39,17 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.13"
+APP_VERSION = "0.3.14"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.14",
+        "date": "2026-12-20",
+        "items": [
+            "Antigravity 付费账号同步默认自动标注为 Pro（Free 升级后自动切为 Pro，手动修改的 Ultra/Team 档位继续保留）",
+        ],
+    },
     {
         "version": "0.3.13",
         "date": "2026-12-20",
@@ -362,7 +369,7 @@ def parse_agy_usage_payload(raw_stdout: str) -> dict:
     tp_w_pct, tp_w_reset = extract("3p-weekly")
     tp_5_pct, tp_5_reset = extract("3p-5h")
 
-    inferred_tier = "Free" if (g_5_pct is None and tp_w_pct is None and tp_5_pct is None) else None
+    inferred_tier = "Free" if (g_5_pct is None and tp_w_pct is None and tp_5_pct is None) else "Google AI Pro"
 
     return {
         "weeklyPct": g_w_pct,
