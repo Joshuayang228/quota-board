@@ -9,8 +9,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Manager, WindowEvent};
+use tauri::{Emitter, Manager, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_updater::UpdaterExt;
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const GITHUB_REPO: &str = "Joshuayang228/quota-board";
@@ -740,6 +741,14 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.8",
+                "date": "2026-12-19",
+                "items": [
+                    "接入官方 tauri-plugin-updater 签名自动更新：弹窗内直接点「立即更新」，实时显示下载进度、校验数字签名并静默安装重启",
+                    "网络异常或下载失败时自动保留「手动前往 GitHub 下载」兜底入口"
+                ]
+            },
+            {
                 "version": "0.3.7",
                 "date": "2026-12-19",
                 "items": [
@@ -842,7 +851,45 @@ fn parse_semver(v: &str) -> (u32, u32, u32) {
 }
 
 #[tauri::command]
-async fn check_update() -> Value {
+async fn check_update(app: tauri::AppHandle) -> Value {
+    // Prefer signed Tauri updater manifest (latest.json) so desktop users get one-click in-app updates
+    if let Ok(updater) = app.updater() {
+        if let Ok(maybe_update) = updater.check().await {
+            if let Some(update) = maybe_update {
+                let latest_ver = update
+                    .version
+                    .trim()
+                    .trim_start_matches(['v', 'V'])
+                    .to_string();
+                let tag = format!("v{latest_ver}");
+                let release_url = format!("https://github.com/{GITHUB_REPO}/releases/tag/{tag}");
+                return json!({
+                    "ok": true,
+                    "canAutoUpdate": true,
+                    "currentVersion": APP_VERSION,
+                    "latestVersion": latest_ver,
+                    "tagName": tag,
+                    "hasUpdate": true,
+                    "releaseUrl": release_url,
+                    "downloadUrl": release_url,
+                    "releaseNotes": update.body.unwrap_or_default().trim().to_string()
+                });
+            } else {
+                return json!({
+                    "ok": true,
+                    "canAutoUpdate": true,
+                    "currentVersion": APP_VERSION,
+                    "latestVersion": APP_VERSION,
+                    "tagName": format!("v{APP_VERSION}"),
+                    "hasUpdate": false,
+                    "releaseUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
+                    "downloadUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
+                    "releaseNotes": ""
+                });
+            }
+        }
+    }
+
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(6))
         .user_agent(format!("quota-board/{APP_VERSION}"))
@@ -869,6 +916,7 @@ async fn check_update() -> Value {
 
                 return json!({
                     "ok": true,
+                    "canAutoUpdate": false,
                     "currentVersion": APP_VERSION,
                     "latestVersion": latest_ver,
                     "tagName": tag,
@@ -892,6 +940,7 @@ async fn check_update() -> Value {
                 let has_update = parse_semver(latest_ver) > parse_semver(APP_VERSION);
                 return json!({
                     "ok": true,
+                    "canAutoUpdate": false,
                     "currentVersion": APP_VERSION,
                     "latestVersion": latest_ver,
                     "tagName": tag,
@@ -901,10 +950,56 @@ async fn check_update() -> Value {
                     "releaseNotes": ""
                 });
             }
-            json!({ "ok": false, "currentVersion": APP_VERSION, "hasUpdate": false, "error": "无法解析最新版本" })
+            json!({ "ok": false, "canAutoUpdate": false, "currentVersion": APP_VERSION, "hasUpdate": false, "error": "无法解析最新版本" })
         }
-        Err(e) => json!({ "ok": false, "currentVersion": APP_VERSION, "hasUpdate": false, "error": e.to_string() }),
+        Err(e) => json!({ "ok": false, "canAutoUpdate": false, "currentVersion": APP_VERSION, "hasUpdate": false, "error": e.to_string() }),
     }
+}
+
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
+        return Err("当前已是最新版本".into());
+    };
+
+    let mut downloaded: u64 = 0;
+    let mut last_emit = std::time::Instant::now()
+        .checked_sub(Duration::from_millis(200))
+        .unwrap_or_else(std::time::Instant::now);
+    let app_dl = app.clone();
+    let app_done = app.clone();
+
+    update
+        .download_and_install(
+            move |chunk_length, content_length| {
+                downloaded = downloaded.saturating_add(chunk_length as u64);
+                let reached_end = content_length.map(|t| downloaded >= t).unwrap_or(false);
+                if reached_end || last_emit.elapsed() >= Duration::from_millis(80) {
+                    last_emit = std::time::Instant::now();
+                    let _ = app_dl.emit(
+                        "update-progress",
+                        json!({
+                            "stage": "downloading",
+                            "downloaded": downloaded,
+                            "total": content_length,
+                        }),
+                    );
+                }
+            },
+            move || {
+                let _ = app_done.emit(
+                    "update-progress",
+                    json!({
+                        "stage": "installing",
+                    }),
+                );
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+
+    app.restart();
 }
 
 #[tauri::command]
@@ -929,6 +1024,7 @@ fn main() {
     let _ = Map::new(); // keep import clean if needed
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let show_i = MenuItem::with_id(app, "show", "打开 Quota Board", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
@@ -986,6 +1082,7 @@ fn main() {
             delete_codex,
             get_app_info,
             check_update,
+            install_update,
             send_notification,
             open_external
         ])

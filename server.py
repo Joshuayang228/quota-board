@@ -39,10 +39,18 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.7"
+APP_VERSION = "0.3.8"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.8",
+        "date": "2026-12-19",
+        "items": [
+            "桌面端接入官方 tauri-plugin-updater 签名自动更新：支持应用内直接下载、进度展示与静默安装重启",
+            "下载异常时自动保留手动前往 GitHub 下载的兜底入口",
+        ],
+    },
     {
         "version": "0.3.7",
         "date": "2026-12-19",

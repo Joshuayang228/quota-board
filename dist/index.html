@@ -880,6 +880,39 @@
       margin-top: 12px;
     }
 
+    .update-progress-wrap {
+      margin-top: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .update-progress-wrap.show { display: flex; }
+
+    .update-progress-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: var(--type-caption);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .update-progress-num {
+      font-family: var(--font-mono);
+      font-size: var(--type-caption);
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .update-error-msg {
+      margin-top: 10px;
+      font-size: var(--type-caption);
+      color: var(--danger);
+      display: none;
+    }
+    .update-error-msg.show { display: block; }
+
     /* 平等账号响应式网格：默认单列，右侧可用宽足够时自动切 2 列 / 3 列 */
     .account-stack {
       display: grid;
@@ -1433,13 +1466,25 @@
     <div class="modal-shell" style="max-width:460px">
       <div class="modal-header" style="margin-bottom:10px">
         <h2 class="modal-title" id="updateModalTitle">发现新版本</h2>
-        <button class="action-btn variant-plain size-sm" type="button" onclick="closeModal('updateModal')">稍后</button>
+        <button class="action-btn variant-plain size-sm" id="btnCloseUpdateTop" type="button" onclick="closeModal('updateModal')">稍后</button>
       </div>
       <div style="font-size:var(--type-caption);color:var(--text-secondary)" id="updateModalMeta"></div>
       <div class="update-notes-box" id="updateModalNotes"></div>
+      <div class="update-progress-wrap" id="updateProgressWrap">
+        <div class="update-progress-meta">
+          <span id="updateProgressStage">准备下载更新包...</span>
+          <span class="update-progress-num" id="updateProgressText"></span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="updateProgressFill" style="width:0%; background:var(--accent)"></div>
+        </div>
+      </div>
+      <div class="update-error-msg" id="updateErrorMsg"></div>
       <div class="modal-footer">
         <button class="action-btn variant-plain" id="btnIgnoreVersion" style="margin-right:auto" type="button">忽略此版本</button>
-        <button class="action-btn" type="button" onclick="closeModal('updateModal')">稍后提醒</button>
+        <a class="action-btn variant-plain" id="btnManualDownload" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:none">手动下载</a>
+        <button class="action-btn" id="btnLaterUpdate" type="button" onclick="closeModal('updateModal')">稍后提醒</button>
+        <button class="action-btn variant-solid" id="btnAutoUpdate" type="button" style="display:none">立即更新</button>
         <a class="action-btn variant-solid" id="btnDownloadUpdate" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none">前往下载</a>
       </div>
     </div>
@@ -1521,8 +1566,10 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.7", changelog: [] };
+    let appInfo = { version: "0.3.8", changelog: [] };
     let latestUpdateInfo = null;
+    let isUpdatingApp = false;
+    let updateProgressUnlisten = null;
     const savedTab = localStorage.getItem(TAB_KEY);
     let activeTab = ["current", "all", "agy", "codex"].includes(savedTab) ? savedTab : "current";
     let notifyEnabled = localStorage.getItem(NOTIFY_KEY) === "true";
@@ -1801,13 +1848,106 @@
       `).join("");
     }
 
+    function formatBytesMb(bytes) {
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    function resetUpdateProgressUI() {
+      document.getElementById("updateProgressWrap").classList.remove("show");
+      document.getElementById("updateProgressFill").style.width = "0%";
+      document.getElementById("updateProgressStage").textContent = "准备下载更新包...";
+      document.getElementById("updateProgressText").textContent = "";
+      const errEl = document.getElementById("updateErrorMsg");
+      errEl.textContent = "";
+      errEl.classList.remove("show");
+    }
+
+    function setUpdateBusyUI(busy) {
+      isUpdatingApp = busy;
+      const autoBtn = document.getElementById("btnAutoUpdate");
+      const ignoreBtn = document.getElementById("btnIgnoreVersion");
+      const laterBtn = document.getElementById("btnLaterUpdate");
+      const topClose = document.getElementById("btnCloseUpdateTop");
+      if (autoBtn) {
+        autoBtn.disabled = busy;
+        autoBtn.textContent = busy ? "更新中..." : "立即更新";
+      }
+      if (ignoreBtn) ignoreBtn.disabled = busy;
+      if (laterBtn) laterBtn.disabled = busy;
+      if (topClose) topClose.disabled = busy;
+    }
+
     function openUpdateModal(info) {
+      resetUpdateProgressUI();
+      setUpdateBusyUI(false);
       document.getElementById("updateModalTitle").textContent = `发现新版本 ${info.tagName || ("v" + info.latestVersion)}`;
       document.getElementById("updateModalMeta").textContent = `当前版本 v${info.currentVersion} → 最新版本 v${info.latestVersion}`;
-      document.getElementById("updateModalNotes").textContent = info.releaseNotes || "前往 GitHub Releases 查看完整更新说明并下载最新版。";
-      document.getElementById("btnDownloadUpdate").href = info.downloadUrl || info.releaseUrl || "#";
+      document.getElementById("updateModalNotes").textContent = info.releaseNotes || "包含最新体验优化与问题修复。";
+
+      const url = info.downloadUrl || info.releaseUrl || "#";
+      const canAuto = Boolean(isTauriEnv() && info.canAutoUpdate);
+      const autoBtn = document.getElementById("btnAutoUpdate");
+      const dlLink = document.getElementById("btnDownloadUpdate");
+      const manualLink = document.getElementById("btnManualDownload");
+
+      dlLink.href = url;
+      manualLink.href = url;
+      if (canAuto) {
+        autoBtn.style.display = "inline-flex";
+        dlLink.style.display = "none";
+        manualLink.style.display = "inline-flex";
+      } else {
+        autoBtn.style.display = "none";
+        dlLink.style.display = "inline-flex";
+        manualLink.style.display = "none";
+      }
       openModal("updateModal");
     }
+
+    async function startAutoUpdate() {
+      if (isUpdatingApp || !isTauriEnv()) return;
+      resetUpdateProgressUI();
+      setUpdateBusyUI(true);
+      const wrap = document.getElementById("updateProgressWrap");
+      const stageEl = document.getElementById("updateProgressStage");
+      const textEl = document.getElementById("updateProgressText");
+      const fillEl = document.getElementById("updateProgressFill");
+      const errEl = document.getElementById("updateErrorMsg");
+      wrap.classList.add("show");
+
+      try {
+        if (window.__TAURI__?.event?.listen && !updateProgressUnlisten) {
+          updateProgressUnlisten = await window.__TAURI__.event.listen("update-progress", (ev) => {
+            const p = ev.payload || {};
+            if (p.stage === "downloading") {
+              const dl = Number(p.downloaded || 0);
+              const total = Number(p.total || 0);
+              stageEl.textContent = "正在下载更新包...";
+              if (total > 0) {
+                const pct = Math.min(100, Math.round((dl / total) * 100));
+                fillEl.style.width = pct + "%";
+                textEl.textContent = `${formatBytesMb(dl)} / ${formatBytesMb(total)} (${pct}%)`;
+              } else {
+                textEl.textContent = formatBytesMb(dl);
+              }
+            } else if (p.stage === "installing") {
+              stageEl.textContent = "校验签名并安装中，即将自动重启...";
+              fillEl.style.width = "100%";
+              textEl.textContent = "100%";
+            }
+          });
+        }
+        await window.__TAURI__.core.invoke("install_update");
+      } catch (_) {
+        setUpdateBusyUI(false);
+        wrap.classList.remove("show");
+        errEl.textContent = "自动下载更新失败（可能是网络连接 GitHub 超时），可重试或点击下方「手动下载」。";
+        errEl.classList.add("show");
+        document.getElementById("btnAutoUpdate").textContent = "重试更新";
+      }
+    }
+
+    document.getElementById("btnAutoUpdate").addEventListener("click", startAutoUpdate);
 
     async function checkForUpdates(manual = false) {
       const btn = document.getElementById("btnCheckUpdate");
@@ -1871,6 +2011,7 @@
 
     function openModal(id) { document.getElementById(id).classList.add("open"); }
     function closeModal(id) {
+      if (id === "updateModal" && isUpdatingApp) return;
       document.getElementById(id).classList.remove("open");
       if (id === "accountModal") toggleDeleteConfirm(false);
     }
