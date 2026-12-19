@@ -39,10 +39,18 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.11"
+APP_VERSION = "0.3.12"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.12",
+        "date": "2026-12-19",
+        "items": [
+            "Codex 页签新增「添加账号」：直接在浏览器完成授权收录，不触发老号退出吊销",
+            "新增 Codex 账号自动续期，减少访问令牌自然到期导致的凭据过期",
+        ],
+    },
     {
         "version": "0.3.11",
         "date": "2026-12-19",

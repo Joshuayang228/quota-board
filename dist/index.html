@@ -1396,6 +1396,7 @@
         <header class="page-header">
           <h1 class="page-view-title" id="viewTitle">当前使用</h1>
           <div class="header-actions">
+            <button class="action-btn" id="btnAddCodex" type="button" style="display:none">添加账号</button>
             <button class="action-btn variant-solid" id="btnSync" type="button">同步</button>
             <button class="action-btn mobile-only-btn" id="btnSettingsMobile" type="button">设置<span class="update-dot settings-update-dot" aria-hidden="true"></span></button>
           </div>
@@ -1469,7 +1470,7 @@
               </div>
             </div>
             <div>
-              <strong>Codex（支持实时查额与一键切号）</strong>：在 Codex 客户端或终端 <code style="font-family:var(--font-mono)">codex login</code> 登录新号后点「同步」自动收录，可在 Codex 页签直接一键切换。
+              <strong>Codex（支持实时查额与一键切号）</strong>：在 Codex 页签点击「添加账号」即可直接拉起浏览器授权收录新号（不会退出当前 Codex 账号，老号凭据不会失效）；也支持登录后点「同步」自动收录与一键切换。
             </div>
           </div>
         </div>
@@ -1522,6 +1523,23 @@
         <button class="action-btn" id="btnLaterUpdate" type="button" onclick="closeModal('updateModal')">稍后提醒</button>
         <button class="action-btn variant-solid" id="btnAutoUpdate" type="button" style="display:none">立即更新</button>
         <a class="action-btn variant-solid" id="btnDownloadUpdate" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none">前往下载</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Codex 浏览器授权添加账号弹窗 -->
+  <div class="modal-backdrop" id="codexOauthModal" role="dialog" aria-modal="true">
+    <div class="modal-shell" style="max-width:440px">
+      <div class="modal-header" style="margin-bottom:10px">
+        <h2 class="modal-title">添加 Codex 账号</h2>
+        <button class="action-btn variant-plain size-sm" id="btnCloseCodexOauth" type="button" onclick="cancelCodexOauth()">取消</button>
+      </div>
+      <div id="codexOauthStatus" style="font-size:var(--type-body);color:var(--text-primary);line-height:1.6">正在准备浏览器授权...</div>
+      <div style="margin-top:8px;font-size:var(--type-caption);color:var(--text-muted);line-height:1.6">不会退出当前正在使用的 Codex 账号，原有账号凭据保持有效。</div>
+      <div class="update-error-msg" id="codexOauthError"></div>
+      <div class="modal-footer">
+        <button class="action-btn variant-plain" id="btnReopenCodexOauth" style="margin-right:auto;display:none" type="button">重新打开浏览器</button>
+        <button class="action-btn" id="btnCancelCodexOauth" type="button" onclick="cancelCodexOauth()">取消</button>
       </div>
     </div>
   </div>
@@ -1602,10 +1620,13 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.11", changelog: [] };
+    let appInfo = { version: "0.3.12", changelog: [] };
     let latestUpdateInfo = null;
     let isUpdatingApp = false;
     let updateProgressUnlisten = null;
+    let isAddingCodex = false;
+    let codexOauthUrl = "";
+    let codexOauthUnlisten = null;
     const savedTab = localStorage.getItem(TAB_KEY);
     let activeTab = ["current", "all", "agy", "codex"].includes(savedTab) ? savedTab : "current";
     let notifyEnabled = localStorage.getItem(NOTIFY_KEY) === "true";
@@ -1742,6 +1763,10 @@
       });
       const titleEl = document.getElementById("viewTitle");
       if (titleEl) titleEl.textContent = VIEW_TITLES[activeTab] || "当前使用";
+      const addCodexBtn = document.getElementById("btnAddCodex");
+      if (addCodexBtn) {
+        addCodexBtn.style.display = (activeTab === "codex" && isTauriEnv()) ? "inline-flex" : "none";
+      }
       window.scrollTo({ top: 0, behavior: "instant" });
       render();
     }
@@ -1863,6 +1888,85 @@
         closeModal("settingsModal");
         closeModal("updateModal");
         closeModal("accountModal");
+        if (document.getElementById("codexOauthModal")?.classList.contains("open")) {
+          cancelCodexOauth();
+        }
+      }
+    });
+
+    async function startCodexOauthLogin() {
+      if (isAddingCodex || !isTauriEnv()) return;
+      isAddingCodex = true;
+      codexOauthUrl = "";
+      const statusEl = document.getElementById("codexOauthStatus");
+      const errEl = document.getElementById("codexOauthError");
+      const reopenBtn = document.getElementById("btnReopenCodexOauth");
+      const cancelBtn = document.getElementById("btnCancelCodexOauth");
+      statusEl.textContent = "正在打开浏览器，请在页面中登录要添加的 OpenAI 账号...";
+      errEl.textContent = "";
+      errEl.classList.remove("show");
+      reopenBtn.style.display = "none";
+      cancelBtn.textContent = "取消";
+      openModal("codexOauthModal");
+
+      try {
+        if (window.__TAURI__?.event?.listen && !codexOauthUnlisten) {
+          codexOauthUnlisten = await window.__TAURI__.event.listen("codex-oauth-status", (ev) => {
+            const p = ev.payload || {};
+            if (p.stage === "waiting") {
+              codexOauthUrl = p.authUrl || "";
+              statusEl.textContent = "已在浏览器打开 OpenAI 登录页，请完成登录授权...";
+              if (codexOauthUrl) reopenBtn.style.display = "inline-flex";
+            } else if (p.stage === "exchanging") {
+              statusEl.textContent = "已收到授权，正在保存账号凭据...";
+              reopenBtn.style.display = "none";
+            } else if (p.stage === "syncing") {
+              statusEl.textContent = `已登录 ${p.email || "新账号"}，正在查询实时额度...`;
+            }
+          });
+        }
+
+        const res = await window.__TAURI__.core.invoke("add_codex_account");
+        if (res?.cancelled) {
+          closeModal("codexOauthModal");
+          return;
+        }
+        if (!res?.ok) {
+          errEl.textContent = res?.error || "添加账号失败，请重试";
+          errEl.classList.add("show");
+          statusEl.textContent = "未能完成授权";
+          cancelBtn.textContent = "关闭";
+          return;
+        }
+
+        if (Array.isArray(res.accounts)) {
+          state.codexAccounts = res.accounts;
+        }
+        closeModal("codexOauthModal");
+        render();
+        showToast(`已收录 Codex 账号 ${res.email || ""}`.trim());
+      } catch (err) {
+        errEl.textContent = "添加账号失败，请稍后重试";
+        errEl.classList.add("show");
+        statusEl.textContent = "未能完成授权";
+        cancelBtn.textContent = "关闭";
+      } finally {
+        isAddingCodex = false;
+      }
+    }
+
+    async function cancelCodexOauth() {
+      if (isAddingCodex && isTauriEnv()) {
+        await window.__TAURI__.core.invoke("cancel_codex_oauth").catch(() => {});
+      }
+      isAddingCodex = false;
+      closeModal("codexOauthModal");
+    }
+
+    document.getElementById("btnAddCodex").addEventListener("click", startCodexOauthLogin);
+    document.getElementById("btnReopenCodexOauth").addEventListener("click", () => {
+      if (codexOauthUrl && isTauriEnv()) {
+        window.__TAURI__.core.invoke("open_external", { url: codexOauthUrl }).catch(() => {});
       }
     });
 
@@ -2342,7 +2446,9 @@
           <div class="card-foot">
             <span class="card-foot-left">${footParts.join(" · ")}</span>
             <div class="card-foot-actions">
-              ${isCodex && !acc.active ? `<button class="action-btn size-sm" type="button" onclick="switchCodexAccount('${escapeHtml(acc.id)}')">切换</button>` : ""}
+              ${isCodex && acc.expired && isTauriEnv()
+                ? `<button class="action-btn size-sm" type="button" onclick="startCodexOauthLogin()">重新登录</button>`
+                : (isCodex && !acc.active ? `<button class="action-btn size-sm" type="button" onclick="switchCodexAccount('${escapeHtml(acc.id)}')">切换</button>` : "")}
               <button class="action-btn variant-plain size-sm" type="button" onclick="openAccountModal('${escapeHtml(acc.id)}', '${scope}')">编辑</button>
             </div>
           </div>
@@ -2470,14 +2576,19 @@
       if (!rawList.length) {
         renderTierFilterBar([]);
         const hint = isCodex
-          ? "在 Codex 客户端或终端 codex login 登录后，点同步自动收录，后续可在此一键切换。"
+          ? (isTauriEnv()
+            ? "点击「添加账号」在浏览器完成 OpenAI 授权收录，或同步已在 Codex 客户端登录的账号。"
+            : "在 Codex 客户端或终端 codex login 登录后，点同步自动收录，后续可在此一键切换。")
           : "在 Antigravity 官方客户端登录后，点同步自动收录（需先安装官方 agy CLI，详见「设置」）。";
+        const actionsHtml = isCodex && isTauriEnv()
+          ? `<button class="action-btn variant-solid" type="button" onclick="startCodexOauthLogin()">添加账号</button><button class="action-btn" type="button" onclick="syncCurrentTab()">同步当前账号</button>`
+          : `<button class="action-btn variant-solid" type="button" onclick="syncCurrentTab()">同步当前账号</button>`;
         stack.innerHTML = `
           <div class="empty-surface">
             <span>尚未同步任何 ${isCodex ? "Codex" : "Antigravity"} 账号</span>
             <span class="empty-hint">${hint}</span>
-            <div>
-              <button class="action-btn variant-solid" type="button" onclick="syncCurrentTab()">同步当前账号</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              ${actionsHtml}
             </div>
           </div>
         `;

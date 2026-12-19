@@ -3,18 +3,32 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use chrono::DateTime;
 use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::UpdaterExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use url::{form_urlencoded, Url};
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const GITHUB_REPO: &str = "Joshuayang228/quota-board";
+const CODEX_CLIENT_ID: &str = "app_EMoamEEZ73f0CkXaXp7hrann";
+const CODEX_OAUTH_TOKEN_URL: &str = "https://auth.openai.com/oauth/token";
+const CODEX_OAUTH_REDIRECT_URI: &str = "http://localhost:1455/auth/callback";
+
+static CODEX_OAUTH_CANCEL: OnceLock<tokio::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>> =
+    OnceLock::new();
+
+fn codex_oauth_cancel_slot() -> &'static tokio::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>> {
+    CODEX_OAUTH_CANCEL.get_or_init(|| tokio::sync::Mutex::new(None))
+}
 
 fn now_ms() -> i64 {
     SystemTime::now()
@@ -338,6 +352,7 @@ struct CodexIdentity {
     email: String,
     account_id: String,
     access_token: String,
+    refresh_token: String,
     tier: String,
 }
 
@@ -347,6 +362,12 @@ fn extract_codex_identity(auth: &Value) -> Option<CodexIdentity> {
     if access_token.is_empty() {
         return None;
     }
+    let refresh_token = tokens
+        .get("refresh_token")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
     let id_token = tokens.get("id_token").and_then(Value::as_str).unwrap_or("");
     let claims = decode_jwt_payload(id_token);
     let auth_claims = claims.get("https://api.openai.com/auth");
@@ -388,6 +409,7 @@ fn extract_codex_identity(auth: &Value) -> Option<CodexIdentity> {
         email: display_email,
         account_id,
         access_token,
+        refresh_token,
         tier: parse_codex_plan_label(plan_raw),
     })
 }
@@ -552,18 +574,67 @@ async fn query_codex_wham(client: &reqwest::Client, access_token: &str, account_
     ))
 }
 
+async fn refresh_codex_oauth_token(
+    client: &reqwest::Client,
+    refresh_token: &str,
+) -> Result<(String, Option<String>, Option<String>), String> {
+    let body = form_urlencoded::Serializer::new(String::new())
+        .append_pair("grant_type", "refresh_token")
+        .append_pair("refresh_token", refresh_token)
+        .append_pair("client_id", CODEX_CLIENT_ID)
+        .append_pair("scope", "openid profile email")
+        .finish();
+
+    let resp = client
+        .post(CODEX_OAUTH_TOKEN_URL)
+        .timeout(Duration::from_secs(20))
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .header("User-Agent", format!("quota-board/{APP_VERSION}"))
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status().as_u16()));
+    }
+
+    let payload: Value = resp.json().await.map_err(|e| e.to_string())?;
+    let access_token = payload
+        .get("access_token")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "响应缺少 access_token".to_string())?
+        .to_string();
+    let new_refresh = payload
+        .get("refresh_token")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let new_id = payload
+        .get("id_token")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+
+    Ok((access_token, new_refresh, new_id))
+}
+
 #[tauri::command]
 async fn sync_codex() -> Value {
     let live_ident = stash_live_codex_auth();
     let live_id = live_ident.as_ref().map(|i| i.id.clone());
 
-    let stash = load_codex_stash();
-    let Some(entries) = stash.get("entries").and_then(Value::as_object) else {
-        return json!({ "ok": false, "accounts": [], "error": "未检测到已登录的 Codex 账号" });
+    let mut stash = load_codex_stash();
+    let entries_snapshot: Vec<(String, Value)> = match stash.get("entries").and_then(Value::as_object) {
+        Some(map) if !map.is_empty() => map.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        _ => {
+            return json!({ "ok": false, "accounts": [], "error": "未检测到已登录的 Codex 账号" });
+        }
     };
-    if entries.is_empty() {
-        return json!({ "ok": false, "accounts": [], "error": "未检测到已登录的 Codex 账号（~/.codex/auth.json 不存在）" });
-    }
 
     let mut data = read_accounts_value();
     let mut prev_map: HashMap<String, Value> = HashMap::new();
@@ -582,9 +653,10 @@ async fn sync_codex() -> Value {
 
     let ts = now_ms();
     let mut updated: Vec<Value> = Vec::new();
+    let mut stash_dirty = false;
 
-    for (cid, entry) in entries {
-        let auth = entry.get("auth").cloned().unwrap_or(Value::Null);
+    for (cid, entry) in &entries_snapshot {
+        let mut auth = entry.get("auth").cloned().unwrap_or(Value::Null);
         let ident = extract_codex_identity(&auth);
         let prev = prev_map.get(cid);
 
@@ -595,7 +667,7 @@ async fn sync_codex() -> Value {
             .map(str::to_string)
             .or_else(|| ident.as_ref().map(|i| i.tier.clone()))
             .or_else(|| entry.get("tier").and_then(Value::as_str).map(str::to_string))
-            .unwrap_or_else(|| "ChatGPT Plus".into());
+            .unwrap_or_default();
 
         let email = ident
             .as_ref()
@@ -622,7 +694,40 @@ async fn sync_codex() -> Value {
         let mut expired = false;
 
         if let Some(id_ref) = &ident {
-            match query_codex_wham(&client, &id_ref.access_token, &id_ref.account_id).await {
+            let mut result = query_codex_wham(&client, &id_ref.access_token, &id_ref.account_id).await;
+
+            // Access token expired -> try silent refresh_token renewal before marking expired
+            if matches!(result, Err((true, _))) && !id_ref.refresh_token.is_empty() {
+                if let Ok((new_access, new_refresh, new_id)) =
+                    refresh_codex_oauth_token(&client, &id_ref.refresh_token).await
+                {
+                    if let Some(tok_obj) = auth.get_mut("tokens").and_then(Value::as_object_mut) {
+                        tok_obj.insert("access_token".into(), Value::String(new_access.clone()));
+                        if let Some(rt) = new_refresh {
+                            tok_obj.insert("refresh_token".into(), Value::String(rt));
+                        }
+                        if let Some(it) = new_id {
+                            tok_obj.insert("id_token".into(), Value::String(it));
+                        }
+                    }
+                    if let Some(auth_obj) = auth.as_object_mut() {
+                        auth_obj.insert("last_refresh".into(), Value::String(chrono::Utc::now().to_rfc3339()));
+                    }
+                    if let Some(entries_map) = stash.get_mut("entries").and_then(Value::as_object_mut) {
+                        if let Some(item_obj) = entries_map.get_mut(cid).and_then(Value::as_object_mut) {
+                            item_obj.insert("auth".into(), auth.clone());
+                            item_obj.insert("savedAt".into(), json!(now_ms()));
+                            stash_dirty = true;
+                        }
+                    }
+                    if is_active {
+                        let _ = atomic_write_json(&codex_auth_file(), &auth, true);
+                    }
+                    result = query_codex_wham(&client, &new_access, &id_ref.account_id).await;
+                }
+            }
+
+            match result {
                 Ok((q, plan_label)) => {
                     fp = q["fiveHourPct"].as_i64().unwrap_or(100);
                     fr = q["fiveHourResetAt"].as_i64();
@@ -667,6 +772,10 @@ async fn sync_codex() -> Value {
         }));
     }
 
+    if stash_dirty {
+        let _ = atomic_write_json(&codex_stash_file(), &stash, true);
+    }
+
     updated.sort_by(|a, b| {
         let aa = a.get("active").and_then(Value::as_bool).unwrap_or(false);
         let ba = b.get("active").and_then(Value::as_bool).unwrap_or(false);
@@ -676,6 +785,252 @@ async fn sync_codex() -> Value {
     data["codexAccounts"] = Value::Array(updated.clone());
     let _ = save_accounts_value(data);
     json!({ "ok": true, "liveId": live_id, "accounts": updated })
+}
+
+async fn write_oauth_http_response(stream: &mut tokio::net::TcpStream, status: &str, html_body: &str) {
+    let resp = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html_body}",
+        html_body.as_bytes().len()
+    );
+    let _ = stream.write_all(resp.as_bytes()).await;
+    let _ = stream.shutdown().await;
+}
+
+fn oauth_result_page(title: &str, detail: &str) -> String {
+    format!(
+        "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"UTF-8\"><title>{title} · Quota Board</title><style>body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#edf3f6;color:#182a33;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif;}}.box{{background:#fbfcfd;border:1px solid #c7d8df;border-radius:16px;padding:28px 32px;max-width:420px;text-align:center;}}h1{{margin:0 0 10px;font-size:18px;font-weight:600;}}p{{margin:0;font-size:14px;color:#586a73;line-height:1.6;}}</style></head><body><div class=\"box\"><h1>{title}</h1><p>{detail}</p></div></body></html>"
+    )
+}
+
+#[tauri::command]
+async fn cancel_codex_oauth() {
+    if let Some(tx) = codex_oauth_cancel_slot().lock().await.take() {
+        let _ = tx.send(());
+    }
+}
+
+#[tauri::command]
+async fn add_codex_account(app: tauri::AppHandle) -> Value {
+    // Cancel any existing login flow we started before binding port 1455
+    if let Some(prev_tx) = codex_oauth_cancel_slot().lock().await.take() {
+        let _ = prev_tx.send(());
+        tokio::time::sleep(Duration::from_millis(120)).await;
+    }
+
+    let listener = match tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 1455)).await {
+        Ok(l) => l,
+        Err(_) => {
+            return json!({
+                "ok": false,
+                "error": "本地回调端口 1455 正被占用，请先关闭其他登录窗口后重试"
+            });
+        }
+    };
+
+    let verifier = format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
+    let state_token = format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
+    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+
+    let mut url = match Url::parse("https://auth.openai.com/oauth/authorize") {
+        Ok(u) => u,
+        Err(e) => return json!({ "ok": false, "error": e.to_string() }),
+    };
+    url.query_pairs_mut().extend_pairs([
+        ("response_type", "code"),
+        ("client_id", CODEX_CLIENT_ID),
+        ("redirect_uri", CODEX_OAUTH_REDIRECT_URI),
+        ("scope", "openid profile email offline_access api.connectors.read api.connectors.invoke"),
+        ("code_challenge", challenge.as_str()),
+        ("code_challenge_method", "S256"),
+        ("state", state_token.as_str()),
+        ("id_token_add_organizations", "true"),
+        ("codex_cli_simplified_flow", "true"),
+        ("originator", "codex_cli_rs"),
+    ]);
+    let auth_url = url.to_string();
+
+    let (cancel_tx, mut cancel_rx) = tokio::sync::oneshot::channel::<()>();
+    {
+        *codex_oauth_cancel_slot().lock().await = Some(cancel_tx);
+    }
+
+    let _ = app.emit(
+        "codex-oauth-status",
+        json!({ "stage": "waiting", "authUrl": auth_url }),
+    );
+    let _ = open::that(&auth_url);
+
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(300);
+    let mut auth_code: Option<String> = None;
+    let mut flow_err: Option<String> = None;
+    let mut cancelled = false;
+
+    loop {
+        let remain = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remain.is_zero() {
+            flow_err = Some("等待浏览器登录超时，请重试".into());
+            break;
+        }
+        tokio::select! {
+            _ = &mut cancel_rx => {
+                cancelled = true;
+                break;
+            }
+            accept_res = tokio::time::timeout(remain, listener.accept()) => {
+                let Ok(Ok((mut stream, _))) = accept_res else {
+                    flow_err = Some("等待浏览器登录超时，请重试".into());
+                    break;
+                };
+                let mut buf = [0u8; 8192];
+                let n = match tokio::time::timeout(Duration::from_secs(5), stream.read(&mut buf)).await {
+                    Ok(Ok(n)) if n > 0 => n,
+                    _ => continue,
+                };
+                let req_str = String::from_utf8_lossy(&buf[..n]);
+                let first_line = req_str.lines().next().unwrap_or("");
+                let target = first_line.split_whitespace().nth(1).unwrap_or("");
+                let (path, query) = target.split_once('?').unwrap_or((target, ""));
+                if path != "/auth/callback" {
+                    write_oauth_http_response(&mut stream, "404 Not Found", "Not Found").await;
+                    continue;
+                }
+
+                let mut params: HashMap<String, String> = HashMap::new();
+                for (k, v) in form_urlencoded::parse(query.as_bytes()) {
+                    params.insert(k.into_owned(), v.into_owned());
+                }
+
+                if params.get("state").map(String::as_str) != Some(state_token.as_str()) {
+                    let body = oauth_result_page("回调校验失败", "请返回 Quota Board 重新发起添加账号。");
+                    write_oauth_http_response(&mut stream, "400 Bad Request", &body).await;
+                    continue;
+                }
+
+                if let Some(code) = params.get("code").filter(|s| !s.is_empty()) {
+                    let body = oauth_result_page("授权成功", "已收到 OpenAI 登录授权，请返回 Quota Board 查看（此标签页可关闭）。");
+                    write_oauth_http_response(&mut stream, "200 OK", &body).await;
+                    auth_code = Some(code.clone());
+                    break;
+                } else {
+                    let body = oauth_result_page("授权已取消", "未完成登录授权，可返回 Quota Board 重试。");
+                    write_oauth_http_response(&mut stream, "200 OK", &body).await;
+                    flow_err = Some("浏览器授权已取消或被拒绝".into());
+                    break;
+                }
+            }
+        }
+    }
+
+    drop(listener);
+    let _ = codex_oauth_cancel_slot().lock().await.take();
+
+    if cancelled {
+        return json!({ "ok": false, "cancelled": true });
+    }
+    let Some(code) = auth_code else {
+        return json!({ "ok": false, "error": flow_err.unwrap_or_else(|| "登录未完成".into()) });
+    };
+
+    let _ = app.emit("codex-oauth-status", json!({ "stage": "exchanging" }));
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(25))
+        .build()
+        .unwrap_or_default();
+
+    let form_body = form_urlencoded::Serializer::new(String::new())
+        .append_pair("grant_type", "authorization_code")
+        .append_pair("code", &code)
+        .append_pair("redirect_uri", CODEX_OAUTH_REDIRECT_URI)
+        .append_pair("client_id", CODEX_CLIENT_ID)
+        .append_pair("code_verifier", &verifier)
+        .finish();
+
+    let token_resp = match client
+        .post(CODEX_OAUTH_TOKEN_URL)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .header("User-Agent", format!("quota-board/{APP_VERSION}"))
+        .body(form_body)
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => return json!({ "ok": false, "error": format!("换取登录凭据失败：{e}") }),
+    };
+
+    if !token_resp.status().is_success() {
+        return json!({
+            "ok": false,
+            "error": format!("换取登录凭据失败（HTTP {}），请重试", token_resp.status().as_u16())
+        });
+    }
+
+    let token_json: Value = match token_resp.json().await {
+        Ok(v) => v,
+        Err(e) => return json!({ "ok": false, "error": format!("解析登录凭据失败：{e}") }),
+    };
+
+    let access_token = token_json.get("access_token").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let refresh_token = token_json.get("refresh_token").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let id_token = token_json.get("id_token").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    if access_token.is_empty() {
+        return json!({ "ok": false, "error": "登录返回缺少访问凭据" });
+    }
+
+    let claims = decode_jwt_payload(&id_token);
+    let account_id = claims
+        .get("https://api.openai.com/auth")
+        .and_then(|a| a.get("chatgpt_account_id"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+
+    let auth_val = json!({
+        "auth_mode": "chatgpt",
+        "OPENAI_API_KEY": Value::Null,
+        "tokens": {
+            "id_token": id_token,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "account_id": account_id
+        },
+        "last_refresh": chrono::Utc::now().to_rfc3339()
+    });
+
+    let Some(ident) = extract_codex_identity(&auth_val) else {
+        return json!({ "ok": false, "error": "无法识别新登录的 Codex 账号身份" });
+    };
+
+    // Preserve currently active ~/.codex/auth.json in stash first, without touching it
+    let _ = stash_live_codex_auth();
+    let mut stash = load_codex_stash();
+    if let Some(entries) = stash.get_mut("entries").and_then(Value::as_object_mut) {
+        entries.insert(
+            ident.id.clone(),
+            json!({
+                "email": ident.email,
+                "accountId": ident.account_id,
+                "tier": ident.tier,
+                "savedAt": now_ms(),
+                "auth": auth_val
+            }),
+        );
+    }
+    if let Err(e) = atomic_write_json(&codex_stash_file(), &stash, true) {
+        return json!({ "ok": false, "error": format!("保存凭据失败：{e}") });
+    }
+
+    let _ = app.emit(
+        "codex-oauth-status",
+        json!({ "stage": "syncing", "email": ident.email }),
+    );
+    let sync_res = sync_codex().await;
+    json!({
+        "ok": true,
+        "email": ident.email,
+        "accounts": sync_res["accounts"]
+    })
 }
 
 #[tauri::command]
@@ -740,6 +1095,14 @@ fn get_app_info() -> Value {
         "repoUrl": format!("https://github.com/{GITHUB_REPO}"),
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
+            {
+                "version": "0.3.12",
+                "date": "2026-12-19",
+                "items": [
+                    "Codex 页签新增「添加账号」：直接在浏览器完成 OpenAI 登录授权并收录，不退出正在使用的 Codex 客户端，老号凭据不会失效",
+                    "新增 Codex 暂存账号自动续期（refresh_token）：老号长期放置导致访问令牌到期时自动静默刷新，减少凭据过期"
+                ]
+            },
             {
                 "version": "0.3.11",
                 "date": "2026-12-19",
@@ -1102,6 +1465,8 @@ fn main() {
             save_accounts,
             sync_agy,
             sync_codex,
+            add_codex_account,
+            cancel_codex_oauth,
             switch_codex,
             delete_codex,
             get_app_info,
