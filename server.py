@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import platform
 import re
 import shutil
 import socket
@@ -38,6 +39,91 @@ INDEX_FILE = RESOURCE_DIR / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
+APP_VERSION = "0.2.0"
+GITHUB_REPO = "Joshuayang228/quota-board"
+
+CHANGELOG = [
+    {
+        "version": "0.2.0",
+        "date": "2026-12-19",
+        "items": [
+            "新增自动检测更新与新版本提示模态框，支持忽略指定版本提醒",
+            "设置弹窗升级为「常规 / 关于」双页签，展示当前版本号、手动检查更新与完整更新日志",
+            "修复 Windows 同步时控制台黑框闪烁，新增顶部 2px 同步进度条",
+        ],
+    },
+    {
+        "version": "0.1.0",
+        "date": "2026-12-19",
+        "items": [
+            "首个开源版本，支持「当前使用 / Antigravity / Codex」三页签聚焦视图",
+            "Antigravity 严格只读官方 agy CLI 同步 + 离线秒级倒计时",
+            "Codex 支持 wham/usage 实时查额与本地 auth.json 一键切号",
+            "内置瓷青 / 曜石 / 松烟 / 绛紫四套语义主题与满血恢复桌面通知",
+        ],
+    },
+]
+
+
+def _parse_semver(v: str) -> tuple[int, ...]:
+    nums = re.findall(r"\d+", str(v or ""))
+    return tuple(int(x) for x in nums[:3]) if nums else (0, 0, 0)
+
+
+def _match_platform_asset(assets: list[dict]) -> str | None:
+    sys_name = platform.system().lower()
+    if sys_name == "windows":
+        needle = "windows"
+    elif sys_name == "darwin":
+        needle = "macos"
+    else:
+        needle = "linux"
+    for a in assets:
+        name = str(a.get("name") or "").lower()
+        if needle in name and a.get("browser_download_url"):
+            return str(a["browser_download_url"])
+    return None
+
+
+def check_github_update() -> dict:
+    """检查 GitHub Releases 最新版本（6 秒超时，网络失败静默降级）。"""
+    api_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+    req = urllib.request.Request(
+        api_url,
+        headers={
+            "User-Agent": f"quota-board/{APP_VERSION}",
+            "Accept": "application/vnd.github+json",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except Exception as exc:
+        return {
+            "ok": False,
+            "currentVersion": APP_VERSION,
+            "hasUpdate": False,
+            "error": str(exc),
+        }
+
+    tag = str(data.get("tag_name") or "").strip()
+    latest_ver = tag.lstrip("vV") or APP_VERSION
+    has_update = _parse_semver(latest_ver) > _parse_semver(APP_VERSION)
+    release_url = data.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases"
+    download_url = _match_platform_asset(data.get("assets") or []) or release_url
+
+    return {
+        "ok": True,
+        "currentVersion": APP_VERSION,
+        "latestVersion": latest_ver,
+        "tagName": tag or f"v{latest_ver}",
+        "hasUpdate": has_update,
+        "releaseUrl": release_url,
+        "downloadUrl": download_url,
+        "releaseNotes": (data.get("body") or "").strip(),
+        "publishedAt": data.get("published_at") or "",
+    }
 
 
 def build_demo_data() -> dict:
@@ -677,6 +763,19 @@ class QuotaHandler(BaseHTTPRequestHandler):
             agy_exe = find_agy_exe()
             email = fetch_current_agy_email() if agy_exe else None
             self._send_json(HTTPStatus.OK, {"available": bool(agy_exe), "email": email})
+        elif parsed.path == "/api/app-info":
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "version": APP_VERSION,
+                    "repo": GITHUB_REPO,
+                    "repoUrl": f"https://github.com/{GITHUB_REPO}",
+                    "releasesUrl": f"https://github.com/{GITHUB_REPO}/releases",
+                    "changelog": CHANGELOG,
+                },
+            )
+        elif parsed.path == "/api/check-update":
+            self._send_json(HTTPStatus.OK, check_github_update())
         else:
             self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
 

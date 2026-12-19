@@ -448,6 +448,138 @@
       max-width: 440px;
     }
 
+    /* 设置弹窗内双页签与关于页 */
+    .modal-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 16px;
+    }
+
+    .modal-tab-btn {
+      appearance: none;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: var(--radius-control);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: var(--type-caption);
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .modal-tab-btn:hover { background: var(--hover-overlay); color: var(--text-primary); }
+    .modal-tab-btn[aria-selected="true"] {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border-color: var(--border-subtle);
+      font-weight: 600;
+    }
+
+    .about-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .about-name {
+      font-size: var(--type-title);
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .about-status {
+      font-size: var(--type-caption);
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .changelog-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 14px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .changelog-entry-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .changelog-ver {
+      font-family: var(--font-mono);
+      font-size: var(--type-control);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .changelog-date {
+      font-size: var(--type-meta);
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .changelog-items {
+      margin: 0;
+      padding-left: 16px;
+      font-size: var(--type-caption);
+      color: var(--text-secondary);
+      line-height: 1.65;
+    }
+
+    .about-links {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: var(--type-caption);
+    }
+
+    .about-links a {
+      color: var(--accent-fg);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .about-links a:hover { text-decoration: underline; }
+
+    .update-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: var(--radius-full);
+      background: var(--success);
+      display: none;
+    }
+    .update-dot.show { display: inline-block; }
+
+    .update-notes-box {
+      background: var(--bg-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: var(--type-caption);
+      color: var(--text-secondary);
+      line-height: 1.65;
+      max-height: 200px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      margin-top: 12px;
+    }
+
     /* 平等账号单列列表 */
     .account-stack {
       display: flex;
@@ -805,56 +937,100 @@
 
       <div class="header-actions">
         <button class="action-btn variant-solid" id="btnSync" type="button">同步</button>
-        <button class="action-btn" id="btnSettings" type="button">设置</button>
+        <button class="action-btn" id="btnSettings" type="button">设置<span class="update-dot" id="settingsUpdateDot" aria-hidden="true"></span></button>
       </div>
     </header>
 
     <main class="account-stack" id="accountStack"></main>
   </div>
 
-  <!-- 设置弹窗 -->
+  <!-- 设置弹窗（常规 / 关于） -->
   <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true">
-    <div class="modal-shell" style="max-width:480px">
-      <div class="modal-header">
+    <div class="modal-shell" style="max-width:500px">
+      <div class="modal-header" style="margin-bottom:12px">
         <h2 class="modal-title">设置</h2>
         <button class="action-btn variant-plain size-sm" type="button" onclick="closeModal('settingsModal')">关闭</button>
       </div>
 
-      <div class="settings-section">
-        <div class="settings-heading">外观主题</div>
-        <div class="theme-segment" id="themeSwitcher">
-          <button class="theme-opt" data-theme-val="porcelain-blue" type="button">瓷青</button>
-          <button class="theme-opt" data-theme-val="yao-stone" type="button">曜石</button>
-          <button class="theme-opt" data-theme-val="song-smoke" type="button">松烟</button>
-          <button class="theme-opt" data-theme-val="deep-plum" type="button">绛紫</button>
-        </div>
+      <div class="modal-tabs" role="tablist" aria-label="设置分组">
+        <button class="modal-tab-btn" role="tab" data-settings-tab="general" aria-selected="true" type="button">常规</button>
+        <button class="modal-tab-btn" role="tab" data-settings-tab="about" aria-selected="false" type="button">关于</button>
       </div>
 
-      <div class="settings-section">
-        <div class="settings-heading">提醒</div>
-        <div class="setting-row">
-          <div>
-            <div class="setting-row-title">满血恢复通知</div>
-            <div class="setting-row-desc">冷却倒计时归零时发送浏览器桌面通知</div>
+      <div id="settingsPaneGeneral">
+        <div class="settings-section">
+          <div class="settings-heading">外观主题</div>
+          <div class="theme-segment" id="themeSwitcher">
+            <button class="theme-opt" data-theme-val="porcelain-blue" type="button">瓷青</button>
+            <button class="theme-opt" data-theme-val="yao-stone" type="button">曜石</button>
+            <button class="theme-opt" data-theme-val="song-smoke" type="button">松烟</button>
+            <button class="theme-opt" data-theme-val="deep-plum" type="button">绛紫</button>
           </div>
-          <button class="switch-btn" id="notifySwitch" role="switch" aria-checked="false" aria-label="满血恢复通知" type="button"></button>
         </div>
-      </div>
 
-      <div class="settings-section">
-        <div class="settings-heading">添加账号与安全边界</div>
-        <div class="guide-list">
-          <div>
-            <strong>Antigravity（仅只读同步，不做自动切号）</strong>：为严格遵守官方条款、规避账户池风控，本工具不读写凭据库、不自动切号。在官方客户端登录新号后点「同步」即可自动收录；需先安装官方 <code style="font-family:var(--font-mono)">agy</code> CLI（与桌面端共享登录态）：
-            <div class="cmd-chip">
-              <code>irm https://antigravity.google/cli/install.ps1 | iex</code>
-              <button class="action-btn variant-plain size-sm" type="button" onclick="copyText('irm https://antigravity.google/cli/install.ps1 | iex')">复制</button>
+        <div class="settings-section">
+          <div class="settings-heading">提醒</div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-row-title">满血恢复通知</div>
+              <div class="setting-row-desc">冷却倒计时归零时发送浏览器桌面通知</div>
+            </div>
+            <button class="switch-btn" id="notifySwitch" role="switch" aria-checked="false" aria-label="满血恢复通知" type="button"></button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-heading">添加账号与安全边界</div>
+          <div class="guide-list">
+            <div>
+              <strong>Antigravity（仅只读同步，不做自动切号）</strong>：为严格遵守官方条款、规避账户池风控，本工具不读写凭据库、不自动切号。在官方客户端登录新号后点「同步」即可自动收录；需先安装官方 <code style="font-family:var(--font-mono)">agy</code> CLI（与桌面端共享登录态）：
+              <div class="cmd-chip">
+                <code>irm https://antigravity.google/cli/install.ps1 | iex</code>
+                <button class="action-btn variant-plain size-sm" type="button" onclick="copyText('irm https://antigravity.google/cli/install.ps1 | iex')">复制</button>
+              </div>
+            </div>
+            <div>
+              <strong>Codex（支持实时查额与一键切号）</strong>：在 Codex 客户端或终端 <code style="font-family:var(--font-mono)">codex login</code> 登录新号后点「同步」自动收录，可在 Codex 页签直接一键切换。
             </div>
           </div>
-          <div>
-            <strong>Codex（支持实时查额与一键切号）</strong>：在 Codex 客户端或终端 <code style="font-family:var(--font-mono)">codex login</code> 登录新号后点「同步」自动收录，可在 Codex 页签直接一键切换。
-          </div>
         </div>
+      </div>
+
+      <div id="settingsPaneAbout" style="display:none">
+        <div class="about-header">
+          <div>
+            <div class="about-name">
+              <span>Quota Board</span>
+              <span class="tier-badge" id="aboutVersionBadge">v—</span>
+            </div>
+            <div class="about-status" id="aboutUpdateStatus">本地多账号 AI 额度看板 · MIT 开源</div>
+          </div>
+          <button class="action-btn size-sm" id="btnCheckUpdate" type="button">检查更新</button>
+        </div>
+
+        <div class="changelog-list" id="changelogList"></div>
+
+        <div class="about-links">
+          <a id="aboutRepoLink" href="https://github.com/Joshuayang228/quota-board" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
+          <a id="aboutReleasesLink" href="https://github.com/Joshuayang228/quota-board/releases" target="_blank" rel="noopener noreferrer">Releases 下载 ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 发现新版本提示模态框 -->
+  <div class="modal-backdrop" id="updateModal" role="dialog" aria-modal="true">
+    <div class="modal-shell" style="max-width:460px">
+      <div class="modal-header" style="margin-bottom:10px">
+        <h2 class="modal-title" id="updateModalTitle">发现新版本</h2>
+        <button class="action-btn variant-plain size-sm" type="button" onclick="closeModal('updateModal')">稍后</button>
+      </div>
+      <div style="font-size:var(--type-caption);color:var(--text-secondary)" id="updateModalMeta"></div>
+      <div class="update-notes-box" id="updateModalNotes"></div>
+      <div class="modal-footer">
+        <button class="action-btn variant-plain" id="btnIgnoreVersion" style="margin-right:auto" type="button">忽略此版本</button>
+        <button class="action-btn" type="button" onclick="closeModal('updateModal')">稍后提醒</button>
+        <a class="action-btn variant-solid" id="btnDownloadUpdate" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none">前往下载</a>
       </div>
     </div>
   </div>
@@ -905,8 +1081,11 @@
     const THEME_KEY = "agy-quota-mrcap-theme";
     const TAB_KEY = "agy-quota-active-tab";
     const NOTIFY_KEY = "agy-quota-notify-enabled";
+    const IGNORED_VER_KEY = "agy-quota-ignored-version";
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
+    let appInfo = { version: "0.2.0", changelog: [] };
+    let latestUpdateInfo = null;
     const savedTab = localStorage.getItem(TAB_KEY);
     let activeTab = ["current", "agy", "codex"].includes(savedTab) ? savedTab : "current";
     let notifyEnabled = localStorage.getItem(NOTIFY_KEY) === "true";
@@ -1005,7 +1184,22 @@
       btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
     });
 
-    document.getElementById("btnSettings").addEventListener("click", () => openModal("settingsModal"));
+    function switchSettingsTab(tab) {
+      const isAbout = tab === "about";
+      document.querySelectorAll(".modal-tab-btn").forEach((btn) => {
+        btn.setAttribute("aria-selected", btn.dataset.settingsTab === tab ? "true" : "false");
+      });
+      document.getElementById("settingsPaneGeneral").style.display = isAbout ? "none" : "block";
+      document.getElementById("settingsPaneAbout").style.display = isAbout ? "block" : "none";
+    }
+    document.querySelectorAll(".modal-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchSettingsTab(btn.dataset.settingsTab));
+    });
+
+    document.getElementById("btnSettings").addEventListener("click", () => {
+      switchSettingsTab(latestUpdateInfo?.hasUpdate ? "about" : "general");
+      openModal("settingsModal");
+    });
 
     let scrollIdleTimer = null;
     window.addEventListener("scroll", () => {
@@ -1017,8 +1211,88 @@
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeModal("settingsModal");
+        closeModal("updateModal");
         closeModal("accountModal");
       }
+    });
+
+    function renderAboutPane() {
+      document.getElementById("aboutVersionBadge").textContent = "v" + (appInfo.version || "0.2.0");
+      if (appInfo.repoUrl) document.getElementById("aboutRepoLink").href = appInfo.repoUrl;
+      if (appInfo.releasesUrl) document.getElementById("aboutReleasesLink").href = appInfo.releasesUrl;
+      const list = Array.isArray(appInfo.changelog) ? appInfo.changelog : [];
+      document.getElementById("changelogList").innerHTML = list.map((entry) => `
+        <div>
+          <div class="changelog-entry-head">
+            <span class="changelog-ver">v${escapeHtml(entry.version)}</span>
+            <span class="changelog-date">${escapeHtml(entry.date)}</span>
+          </div>
+          <ul class="changelog-items">
+            ${(entry.items || []).map((it) => `<li>${escapeHtml(it)}</li>`).join("")}
+          </ul>
+        </div>
+      `).join("");
+    }
+
+    function openUpdateModal(info) {
+      document.getElementById("updateModalTitle").textContent = `发现新版本 ${info.tagName || ("v" + info.latestVersion)}`;
+      document.getElementById("updateModalMeta").textContent = `当前版本 v${info.currentVersion} → 最新版本 v${info.latestVersion}`;
+      document.getElementById("updateModalNotes").textContent = info.releaseNotes || "前往 GitHub Releases 查看完整更新说明并下载最新版。";
+      document.getElementById("btnDownloadUpdate").href = info.downloadUrl || info.releaseUrl || "#";
+      openModal("updateModal");
+    }
+
+    async function checkForUpdates(manual = false) {
+      const btn = document.getElementById("btnCheckUpdate");
+      const statusEl = document.getElementById("aboutUpdateStatus");
+      if (manual) {
+        btn.disabled = true;
+        btn.textContent = "检查中...";
+        statusEl.textContent = "正在连接 GitHub Releases 检查最新版本...";
+      }
+      try {
+        const res = await fetch("/api/check-update");
+        const info = await res.json();
+        latestUpdateInfo = info;
+        if (!info.ok) {
+          if (manual) {
+            statusEl.textContent = "检查更新失败，请检查网络连接";
+            showToast("检查更新失败");
+          }
+          return;
+        }
+        if (info.hasUpdate) {
+          document.getElementById("settingsUpdateDot").classList.add("show");
+          statusEl.textContent = `有新版本可用：v${info.latestVersion}`;
+          const ignored = localStorage.getItem(IGNORED_VER_KEY);
+          if (manual || ignored !== info.latestVersion) {
+            openUpdateModal(info);
+          }
+        } else {
+          document.getElementById("settingsUpdateDot").classList.remove("show");
+          statusEl.textContent = `当前已是最新版本（v${info.currentVersion}）`;
+          if (manual) showToast("当前已是最新版本");
+        }
+      } catch (_) {
+        if (manual) {
+          statusEl.textContent = "检查更新失败，请稍后重试";
+          showToast("检查更新失败");
+        }
+      } finally {
+        if (manual) {
+          btn.disabled = false;
+          btn.textContent = "检查更新";
+        }
+      }
+    }
+
+    document.getElementById("btnCheckUpdate").addEventListener("click", () => checkForUpdates(true));
+    document.getElementById("btnIgnoreVersion").addEventListener("click", () => {
+      if (latestUpdateInfo?.latestVersion) {
+        localStorage.setItem(IGNORED_VER_KEY, latestUpdateInfo.latestVersion);
+      }
+      closeModal("updateModal");
+      showToast("已忽略此版本提醒");
     });
 
     function showToast(msg, duration = 2600) {
@@ -1348,11 +1622,21 @@
     }
 
     async function loadInitial() {
-      const res = await fetch("/api/accounts");
-      state = await res.json();
+      const [accRes, infoRes] = await Promise.allSettled([
+        fetch("/api/accounts").then((r) => r.json()),
+        fetch("/api/app-info").then((r) => r.json()),
+      ]);
+      if (accRes.status === "fulfilled" && accRes.value) {
+        state = accRes.value;
+      }
+      if (infoRes.status === "fulfilled" && infoRes.value) {
+        appInfo = infoRes.value;
+        renderAboutPane();
+      }
       if (!Array.isArray(state.accounts)) state.accounts = [];
       if (!Array.isArray(state.codexAccounts)) state.codexAccounts = [];
       setActiveTab(activeTab);
+      setTimeout(() => checkForUpdates(false), 1200);
     }
 
     async function syncCurrentTab() {
