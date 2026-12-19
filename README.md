@@ -50,8 +50,9 @@
 - **Codex 用户**：使用 **Codex 桌面客户端** 或终端执行 `codex login` 登录过账号即可（登录态保存在 `~/.codex/auth.json`）。
 
 ### 2. 启动看板
-- **Windows**：直接双击 `启动看板.bat`，或命令行运行 `python server.py`
-- **macOS / Linux**：
+- **免 Python 单文件版（推荐）**：前往 [Releases](https://github.com/Joshuayang228/quota-board/releases) 下载对应平台的可执行文件直接双击运行（支持 Windows / macOS / Linux）；
+- **源码运行（Windows）**：直接双击 `启动看板.bat`，或命令行运行 `python server.py`
+- **源码运行（macOS / Linux）**：
   ```bash
   chmod +x start.sh && ./start.sh
   ```

@@ -28,11 +28,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-BASE_DIR = Path(__file__).resolve().parent
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+BASE_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 DATA_FILE = DATA_DIR / "accounts.json"
 CODEX_STASH_FILE = DATA_DIR / "codex-stash.json"
-INDEX_FILE = BASE_DIR / "index.html"
+INDEX_FILE = RESOURCE_DIR / "index.html"
+ASSETS_DIR = RESOURCE_DIR / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
 
@@ -654,7 +657,7 @@ class QuotaHandler(BaseHTTPRequestHandler):
         if parsed.path in ("/", "/index.html"):
             self._send_html(INDEX_FILE)
         elif parsed.path == "/assets/antigravity.svg":
-            svg_path = BASE_DIR / "assets" / "antigravity.svg"
+            svg_path = ASSETS_DIR / "antigravity.svg"
             if not svg_path.exists():
                 self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
                 return

@@ -641,18 +641,50 @@
       flex-shrink: 0;
     }
 
-    /* 空态 */
+    /* 空态冷启动引导卡（仅 0 账号时出现，老用户零打扰） */
     .empty-surface {
       background: var(--card-bg);
       border: 1px solid var(--card-border);
       border-radius: var(--radius-card);
-      padding: 44px 20px;
-      text-align: center;
-      color: var(--text-secondary);
+      padding: 28px 26px 24px;
       display: flex;
       flex-direction: column;
-      align-items: center;
+      gap: 16px;
+    }
+
+    .onboard-title {
+      margin: 0;
+      font-size: var(--type-title);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .onboard-lead {
+      margin: 0;
+      font-size: var(--type-body);
+      color: var(--text-secondary);
+    }
+
+    .onboard-steps {
+      display: flex;
+      flex-direction: column;
       gap: 12px;
+      padding: 14px 0;
+      border-top: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: var(--type-caption);
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .onboard-steps strong { color: var(--text-primary); font-weight: 600; }
+
+    .onboard-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
     /* ModalShell */
@@ -1243,9 +1275,26 @@
         if (!cards.length) {
           stack.innerHTML = `
             <div class="empty-surface">
-              <span>尚未同步任何账号</span>
-              <span class="empty-hint">登录 Antigravity 或 Codex 客户端后，点击下方按钮即可自动收录。</span>
-              <button class="action-btn variant-solid" type="button" onclick="syncCurrentTab()">同步当前账号</button>
+              <div>
+                <h2 class="onboard-title">开始追踪你的 AI 额度</h2>
+                <p class="onboard-lead">纯本地查看 Antigravity 与 Codex 的 5 小时 / 每周额度与实时倒计时，同步后自动收录账号。</p>
+              </div>
+              <div class="onboard-steps">
+                <div>
+                  <strong>Antigravity（低风险只读）</strong>：仅调官方只读命令同步当前号，不碰凭据库、不做自动切号。请先安装官方 <code style="font-family:var(--font-mono)">agy</code> CLI（与桌面端自动共享登录态）：
+                  <div class="cmd-chip">
+                    <code>irm https://antigravity.google/cli/install.ps1 | iex</code>
+                    <button class="action-btn variant-plain size-sm" type="button" onclick="copyText('irm https://antigravity.google/cli/install.ps1 | iex')">复制</button>
+                  </div>
+                </div>
+                <div>
+                  <strong>Codex（支持实时查额与一键切号）</strong>：通过 Codex 客户端或终端 <code style="font-family:var(--font-mono)">codex login</code> 登录后即可同步收录，多号可在 Codex 页签直接切换。
+                </div>
+              </div>
+              <div class="onboard-actions">
+                <span class="empty-hint">已登录任一客户端后，点击右侧按钮立即收录。</span>
+                <button class="action-btn variant-solid" type="button" onclick="syncCurrentTab()">立即同步</button>
+              </div>
             </div>
           `;
           return;
