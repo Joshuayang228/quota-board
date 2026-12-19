@@ -740,6 +740,14 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.5",
+                "date": "2026-12-19",
+                "items": [
+                    "「全部」页签细化健康分档：充足（≥50%）/ 余量偏低（20%–49%）/ 即将耗尽（<20%）/ 冷却中·耗尽 / 异常·未同步，与进度条颜色严格一致",
+                    "同分账号优先将最快刷新的账号排在前面"
+                ]
+            },
+            {
                 "version": "0.3.4",
                 "date": "2026-12-19",
                 "items": [

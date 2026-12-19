@@ -1209,7 +1209,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.4", changelog: [] };
+    let appInfo = { version: "0.3.5", changelog: [] };
     let latestUpdateInfo = null;
     const savedTab = localStorage.getItem(TAB_KEY);
     let activeTab = ["current", "all", "agy", "codex"].includes(savedTab) ? savedTab : "current";
@@ -1567,10 +1567,10 @@
       const isWeeklyOut = hasW && wPct <= 0;
       const isFiveHourOut = hasF && fPct <= 0;
 
-      let group = "usable";
+      let group = "abundant";
       let toneClass = "tone-ok";
-      let statusText = "正常";
-      let effectiveWaitMs = 0;
+      let statusText = "充足";
+      let effectiveWaitMs = hasW && (!hasF || effW <= effF) ? (wRemainMs || Number.MAX_SAFE_INTEGER) : (fRemainMs || Number.MAX_SAFE_INTEGER);
 
       if (isWeeklyOut || isFiveHourOut) {
         group = "cooling";
@@ -1587,9 +1587,14 @@
           statusText = "冷却中";
           effectiveWaitMs = fRemainMs || Number.MAX_SAFE_INTEGER;
         }
-      } else if (bottleneck < 15) {
+      } else if (bottleneck < 20) {
+        group = "critical";
+        toneClass = "tone-danger";
+        statusText = "即将耗尽";
+      } else if (bottleneck < 50) {
+        group = "low";
         toneClass = "tone-warn";
-        statusText = "偏低";
+        statusText = "余量偏低";
       }
 
       return {
@@ -1603,9 +1608,14 @@
     }
 
     function compareByHealth(qa, qb) {
-      const rank = { usable: 0, cooling: 1, issue: 2 };
+      const rank = { abundant: 0, low: 1, critical: 2, cooling: 3, issue: 4 };
       if (rank[qa.group] !== rank[qb.group]) return rank[qa.group] - rank[qb.group];
-      if (qa.group === "usable") return qb.usableScore - qa.usableScore;
+      if (qa.group === "abundant" || qa.group === "low" || qa.group === "critical") {
+        if (Math.abs(qb.usableScore - qa.usableScore) > 0.01) {
+          return qb.usableScore - qa.usableScore;
+        }
+        return qa.effectiveWaitMs - qb.effectiveWaitMs;
+      }
       if (qa.group === "cooling") return qa.effectiveWaitMs - qb.effectiveWaitMs;
       return 0;
     }
@@ -1801,9 +1811,19 @@
 
         const groups = [
           {
-            key: "usable",
-            title: "可用",
-            items: combined.filter((x) => x.q.group === "usable").sort((a, b) => compareByHealth(a.q, b.q)),
+            key: "abundant",
+            title: "充足",
+            items: combined.filter((x) => x.q.group === "abundant").sort((a, b) => compareByHealth(a.q, b.q)),
+          },
+          {
+            key: "low",
+            title: "余量偏低",
+            items: combined.filter((x) => x.q.group === "low").sort((a, b) => compareByHealth(a.q, b.q)),
+          },
+          {
+            key: "critical",
+            title: "即将耗尽",
+            items: combined.filter((x) => x.q.group === "critical").sort((a, b) => compareByHealth(a.q, b.q)),
           },
           {
             key: "cooling",
