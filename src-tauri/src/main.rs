@@ -1094,6 +1094,13 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.16",
+                "date": "2026-12-20",
+                "items": [
+                    "接入 mrcap-ui / OpenMigo 同款主题切换「宣纸墨韵羽化扩散 + 边缘主题色柔光」View Transitions 动效（尊重系统减少动态效果设置）"
+                ]
+            },
+            {
                 "version": "0.3.15",
                 "date": "2026-12-20",
                 "items": [

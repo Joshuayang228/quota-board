@@ -39,10 +39,17 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.15"
+APP_VERSION = "0.3.16"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.16",
+        "date": "2026-12-20",
+        "items": [
+            "接入 OpenMigo / mrcap-ui 同款主题切换宣纸墨韵羽化扩散与边缘柔光动效",
+        ],
+    },
     {
         "version": "0.3.15",
         "date": "2026-12-20",
