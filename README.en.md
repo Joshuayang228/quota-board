@@ -1,8 +1,8 @@
-# quota-board
+# Quota Board
 
 English | [简体中文](README.md)
 
-A calm, restrained, **local-first** multi-account AI quota dashboard (**Tauri 2 native desktop app**, with an optional zero-dependency Python fallback) for tracking **Google Antigravity** and **OpenAI Codex** 5-hour / weekly quotas and live per-second reset countdowns.
+A calm, local-first multi-account AI quota dashboard for tracking **Google Antigravity** and **OpenAI Codex** 5-hour / weekly remaining quotas and live per-second reset countdowns.
 
 ![Quota Board Porcelain Blue Light Theme - All View](docs/screenshots/all-light.png)
 
@@ -12,48 +12,40 @@ A calm, restrained, **local-first** multi-account AI quota dashboard (**Tauri 2 
 |---|---|
 | ![Codex Yao Stone Dark Theme](docs/screenshots/codex-dark.png) | ![Current Active Focus View](docs/screenshots/current-light.png) |
 
-## Highlights
+## Features
 
-- **Native Desktop App (Tauri 2)**:
-  - Compact native installers with zero Python dependency and **system tray** support (closing minimizes to tray; click tray icon to restore);
-  - **Signed In-App Auto-Updater** (`tauri-plugin-updater`): check for updates, download with live progress, verify signatures, and silently install & restart right inside the app.
-- **Left Sidebar Scope + Right Inline Health Filter**:
-  - Clean single sidebar for 4 scope views: **Current**, **All**, **Antigravity**, and **Codex**;
-  - Inline status filter strip dynamically follows the active view: **Abundant (≥50%) / Usable (20%–49%) / Critical (1%–19%) / Cooling / Issue**; responsive 1 / 2 / 3-column grid on wide screens, collapsing cleanly on narrow widths.
-- **Bottleneck Health Sorting & Readable Countdowns**:
-  - Combines 5-hour and weekly limits so accounts with `100%` 5-hour quota but `2%` weekly quota are ranked accurately;
-  - Clear human-readable countdowns updated every second; automatically infers Antigravity `Free` accounts without guessing missing buckets.
-- **Native Recovery Notifications**: Optional OS desktop alerts in **Settings** when a cooling-down quota refreshes to 100%.
-- **4 Semantic Themes**: Porcelain Blue (light default), Yao Stone (dark), Song Smoke (light), Deep Plum (dark).
-- **Demo Mode**: Run `python server.py --demo` to preview with anonymized sample data without touching local files.
+- **Clear Scope & Instant Filtering**:
+  - Switch views on the left: **Current**, **All**, **Antigravity**, and **Codex**;
+  - Filter by live status on top: **Abundant (≥50%) / Usable (20%–49%) / Critical (1%–19%) / Cooling**, with counts matching the active view.
+- **Smart Ranking & Live Countdowns**:
+  - Ranks accounts using both 5-hour and weekly quotas so accounts nearing their weekly cap aren't mistaken for full;
+  - Live per-second reset countdowns and automatic detection of Antigravity Free accounts.
+- **Desktop Comfort**:
+  - Minimizes cleanly to the system tray;
+  - Optional desktop notifications when a cooling-down account reaches 100%;
+  - One-click signed in-app updates;
+  - Four built-in light and dark themes (Porcelain Blue, Yao Stone, Song Smoke, Deep Plum).
 
 ## Security & Design Boundaries
 
-Because Google Antigravity and OpenAI Codex have very different enforcement policies, `quota-board` intentionally separates their strategies:
+Everything stays local on your machine, with distinct safety strategies for each service:
 
-### 1. Why Antigravity Does NOT Support Auto-Switching
-- Google explicitly permits signing in and out of accounts you own, while prohibiting account-pooling tools. Extracting OAuth tokens to hit private Google quota APIs or rewriting `state.vscdb` / OS Keychain credentials carries suspension risk.
-- **`quota-board` stays strictly in the low-risk safe zone for Antigravity**:
-  - **Never reads, stores, or modifies** any Antigravity OAuth tokens or OS credential vaults;
-  - **No auto-switching & no background polling** — switch accounts normally via the official Antigravity app;
-  - Only runs the official read-only CLI commands `agy login --status` and `agy usage --json` for the **currently signed-in account** when you click **Sync**;
-  - Inactive accounts are tracked locally via exact reset timestamps (since inactive accounts are not consumed, local countdowns match live quota with zero extra API calls).
+### 1. Google Antigravity: Read-Only Sync, No Auto-Switching
+- Google permits signing in and out of accounts you own while prohibiting account-pooling tools; reading credential vaults or calling private APIs carries suspension risk.
+- Quota Board **never reads, stores, or modifies** Antigravity credentials, and performs no auto-switching or background polling.
+- Only runs the official read-only commands `agy login --status` and `agy usage --json` when you click **Sync**; inactive accounts count down locally to their exact reset time.
 
-### 2. Why Codex Supports Real-Time Quota & One-Click Switching
-- OpenAI Codex stores local auth in `~/.codex/auth.json`.
-- Clicking **Sync** queries `wham/usage` for all stashed Codex accounts (falling back to read-only `~/.codex/sessions/` local logs if offline).
-- Switching automatically saves your current `~/.codex/auth.json` back into local `codex-stash.json` (`0600` on Unix, never uploaded) before swapping. Restart the Codex desktop app or open a new terminal to pick up the switched account.
+### 2. OpenAI Codex: Live Quotas & One-Click Switching
+- Clicking **Sync** checks live remaining quotas for all tracked Codex accounts (falling back to local session logs when offline).
+- Switching automatically backs up your current `~/.codex/auth.json` locally before swapping. Restart Codex or open a new terminal to apply.
 
-## Quick Start
+## Getting Started
 
-### 1. Download Native App (Recommended)
-Download the signed desktop installer from [GitHub Releases](https://github.com/Joshuayang228/quota-board/releases):
-- **Windows**: `.exe` (NSIS, supports one-click in-app auto-updates) or `.msi`
-- **macOS (Apple Silicon)**: `.dmg`
-- **Linux**: `.AppImage` / `.deb` / `.rpm`
+### 1. Download
+Get the installer for Windows, macOS, or Linux from [GitHub Releases](https://github.com/Joshuayang228/quota-board/releases).
 
 ### 2. Prerequisites
-- **For Antigravity**: Install the official Antigravity CLI (`agy`), which automatically shares your Antigravity desktop login:
+- **Antigravity**: Install the official `agy` CLI (automatically shares your desktop app login):
   - **Windows (PowerShell)**:
     ```powershell
     irm https://antigravity.google/cli/install.ps1 | iex
@@ -62,24 +54,27 @@ Download the signed desktop installer from [GitHub Releases](https://github.com/
     ```bash
     curl -fsSL https://antigravity.google/cli/install.sh | sh
     ```
-- **For Codex**: Sign in via the **Codex desktop app** or `codex login` in terminal.
+- **Codex**: Sign in via the Codex desktop app or `codex login`.
 
-### 3. Optional: Run from Source (Python 3.9+, Zero Dependencies)
+### 3. Add Accounts
+Sign in to an account in the official client, then click **Sync** in Quota Board to record it automatically.
+
+<details>
+<summary>Developers: Run from source or demo mode</summary>
+
 ```bash
-# Windows: double-click 启动看板.bat, or:
+# Run local web view (Python 3.9+)
 python server.py
 
-# macOS / Linux:
-chmod +x start.sh && ./start.sh
-
-# Preview Demo Mode (anonymized data):
+# Preview with anonymized sample data
 python server.py --demo
 ```
-Listens on `http://127.0.0.1:18765` only (loopback-only with same-origin checks on all `POST` endpoints).
+
+</details>
 
 ## Disclaimer
 
-This is an independent open-source tool and is not affiliated with Google or OpenAI. Brand icons belong to their respective owners.
+This is an independent open-source project and is not affiliated with Google or OpenAI. Brand icons belong to their respective owners.
 
 ## License
 
