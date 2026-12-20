@@ -798,13 +798,27 @@
       font-weight: 600;
     }
 
+    .modal-tab-label {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .modal-tab-label::after {
+      content: attr(data-text);
+      font-weight: 600;
+      height: 0;
+      overflow: hidden;
+      visibility: hidden;
+      pointer-events: none;
+      user-select: none;
+    }
+
     .about-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
     }
 
     .about-name {
@@ -826,10 +840,11 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
-      margin-top: 14px;
-      max-height: 260px;
+      max-height: 256px;
       overflow-y: auto;
-      padding-right: 4px;
+      padding: 2px 6px 22px 0;
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%);
     }
 
     .changelog-entry-head {
@@ -837,7 +852,7 @@
       align-items: baseline;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
 
     .changelog-ver {
@@ -858,14 +873,15 @@
       padding-left: 16px;
       font-size: var(--type-caption);
       color: var(--text-secondary);
-      line-height: 1.65;
+      line-height: 1.58;
     }
+    .changelog-items li + li { margin-top: 3px; }
 
     .about-links {
       display: flex;
       align-items: center;
-      gap: 14px;
-      margin-top: 16px;
+      gap: 16px;
+      margin-top: 10px;
       padding-top: 12px;
       border-top: 1px solid var(--border-subtle);
       font-size: var(--type-caption);
@@ -1293,6 +1309,10 @@
       z-index: var(--z-modal);
     }
     .modal-backdrop.open { display: flex; }
+    .modal-backdrop.is-top-anchored {
+      align-items: flex-start;
+      padding-top: clamp(44px, 12vh, 108px);
+    }
 
     .modal-shell {
       width: 100%;
@@ -1530,16 +1550,16 @@
   </div>
 
   <!-- 设置弹窗（常规 / 关于） -->
-  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true">
-    <div class="modal-shell" style="max-width:420px">
+  <div class="modal-backdrop is-top-anchored" id="settingsModal" role="dialog" aria-modal="true">
+    <div class="modal-shell" style="max-width:448px">
       <div class="modal-header" style="margin-bottom:8px">
         <h2 class="modal-title">设置</h2>
         <button class="action-btn variant-plain size-sm" type="button" onclick="closeModal('settingsModal')">关闭</button>
       </div>
 
       <div class="modal-tabs" role="tablist" aria-label="设置分组">
-        <button class="modal-tab-btn" role="tab" data-settings-tab="general" aria-selected="true" type="button">常规</button>
-        <button class="modal-tab-btn" role="tab" data-settings-tab="about" aria-selected="false" type="button">关于</button>
+        <button class="modal-tab-btn" role="tab" data-settings-tab="general" aria-selected="true" type="button"><span class="modal-tab-label" data-text="常规">常规</span></button>
+        <button class="modal-tab-btn" role="tab" data-settings-tab="about" aria-selected="false" type="button"><span class="modal-tab-label" data-text="关于">关于</span></button>
       </div>
 
       <div id="settingsPaneGeneral">
@@ -1584,7 +1604,7 @@
 
         <div class="about-links">
           <a id="aboutRepoLink" href="https://github.com/Joshuayang228/quota-board" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
-          <a id="aboutReleasesLink" href="https://github.com/Joshuayang228/quota-board/releases" target="_blank" rel="noopener noreferrer">Releases ↗</a>
+          <a id="aboutReleasesLink" href="https://github.com/Joshuayang228/quota-board/releases" target="_blank" rel="noopener noreferrer">完整更新记录 ↗</a>
         </div>
       </div>
     </div>
@@ -1712,7 +1732,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.18", changelog: [] };
+    let appInfo = { version: "0.3.19", changelog: [] };
     let latestUpdateInfo = null;
     let isUpdatingApp = false;
     let updateProgressUnlisten = null;
@@ -2175,7 +2195,7 @@
       if (manual) {
         btn.disabled = true;
         btn.textContent = "检查中...";
-        statusEl.textContent = "正在连接 GitHub Releases 检查最新版本...";
+        statusEl.textContent = "正在检查更新...";
       }
       try {
         const info = await callApi("check_update", {}, "/api/check-update", "GET");
@@ -2189,15 +2209,15 @@
         }
         if (info.hasUpdate) {
           document.querySelectorAll(".settings-update-dot").forEach((el) => el.classList.add("show"));
-          statusEl.textContent = `有新版本可用：v${info.latestVersion}`;
+          statusEl.textContent = `发现新版本 v${info.latestVersion}`;
           const ignored = localStorage.getItem(IGNORED_VER_KEY);
           if (manual || ignored !== info.latestVersion) {
             openUpdateModal(info);
           }
         } else {
           document.querySelectorAll(".settings-update-dot").forEach((el) => el.classList.remove("show"));
-          statusEl.textContent = `当前已是最新版本（v${info.currentVersion}）`;
-          if (manual) showToast("当前已是最新版本");
+          statusEl.textContent = "已是最新版本";
+          if (manual) showToast("已是最新版本");
         }
       } catch (_) {
         if (manual) {
