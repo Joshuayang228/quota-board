@@ -40,10 +40,17 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.19"
+APP_VERSION = "0.3.20"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.20",
+        "date": "2026-12-21",
+        "items": [
+            "锁定设置弹窗四边固定尺寸：切换「常规 / 关于」以及展开折叠项时窗体完全静止零跳动",
+        ],
+    },
     {
         "version": "0.3.19",
         "date": "2026-12-20",

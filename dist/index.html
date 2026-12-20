@@ -813,12 +813,35 @@
       user-select: none;
     }
 
+    .settings-modal-shell {
+      max-width: 448px;
+      height: 440px;
+      max-height: calc(100dvh - 48px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .settings-pane {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .settings-pane[hidden] {
+      display: none;
+    }
+
+    #settingsPaneGeneral {
+      overflow-y: auto;
+    }
+
     .about-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 14px;
+      flex-shrink: 0;
     }
 
     .about-name {
@@ -837,10 +860,11 @@
     }
 
     .changelog-list {
+      flex: 1;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       gap: 14px;
-      max-height: 256px;
       overflow-y: auto;
       padding: 2px 6px 22px 0;
       -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%);
@@ -878,6 +902,7 @@
     .changelog-items li + li { margin-top: 3px; }
 
     .about-links {
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       gap: 16px;
@@ -1309,10 +1334,6 @@
       z-index: var(--z-modal);
     }
     .modal-backdrop.open { display: flex; }
-    .modal-backdrop.is-top-anchored {
-      align-items: flex-start;
-      padding-top: clamp(44px, 12vh, 108px);
-    }
 
     .modal-shell {
       width: 100%;
@@ -1550,19 +1571,19 @@
   </div>
 
   <!-- 设置弹窗（常规 / 关于） -->
-  <div class="modal-backdrop is-top-anchored" id="settingsModal" role="dialog" aria-modal="true">
-    <div class="modal-shell" style="max-width:448px">
-      <div class="modal-header" style="margin-bottom:8px">
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true">
+    <div class="modal-shell settings-modal-shell">
+      <div class="modal-header" style="margin-bottom:8px;flex-shrink:0">
         <h2 class="modal-title">设置</h2>
         <button class="action-btn variant-plain size-sm" type="button" onclick="closeModal('settingsModal')">关闭</button>
       </div>
 
-      <div class="modal-tabs" role="tablist" aria-label="设置分组">
+      <div class="modal-tabs" role="tablist" aria-label="设置分组" style="flex-shrink:0">
         <button class="modal-tab-btn" role="tab" data-settings-tab="general" aria-selected="true" type="button"><span class="modal-tab-label" data-text="常规">常规</span></button>
         <button class="modal-tab-btn" role="tab" data-settings-tab="about" aria-selected="false" type="button"><span class="modal-tab-label" data-text="关于">关于</span></button>
       </div>
 
-      <div id="settingsPaneGeneral">
+      <div class="settings-pane" id="settingsPaneGeneral">
         <div class="settings-section">
           <div class="settings-heading">外观</div>
           <div class="theme-segment" id="themeSwitcher" role="radiogroup" aria-label="外观主题">
@@ -1588,7 +1609,7 @@
         </details>
       </div>
 
-      <div id="settingsPaneAbout" style="display:none">
+      <div class="settings-pane" id="settingsPaneAbout" hidden>
         <div class="about-header">
           <div>
             <div class="about-name">
@@ -1732,7 +1753,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.19", changelog: [] };
+    let appInfo = { version: "0.3.20", changelog: [] };
     let latestUpdateInfo = null;
     let isUpdatingApp = false;
     let updateProgressUnlisten = null;
@@ -1960,8 +1981,8 @@
       document.querySelectorAll(".modal-tab-btn").forEach((btn) => {
         btn.setAttribute("aria-selected", btn.dataset.settingsTab === tab ? "true" : "false");
       });
-      document.getElementById("settingsPaneGeneral").style.display = isAbout ? "none" : "block";
-      document.getElementById("settingsPaneAbout").style.display = isAbout ? "block" : "none";
+      document.getElementById("settingsPaneGeneral").hidden = isAbout;
+      document.getElementById("settingsPaneAbout").hidden = !isAbout;
     }
     document.querySelectorAll(".modal-tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchSettingsTab(btn.dataset.settingsTab));

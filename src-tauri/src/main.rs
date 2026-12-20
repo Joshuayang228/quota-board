@@ -1197,6 +1197,13 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.20",
+                "date": "2026-12-21",
+                "items": [
+                    "锁定设置弹窗四边固定尺寸：切换「常规 / 关于」以及展开「Antigravity 同步前提」时窗体完全静止零跳动"
+                ]
+            },
+            {
                 "version": "0.3.19",
                 "date": "2026-12-20",
                 "items": [
