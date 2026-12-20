@@ -40,10 +40,17 @@ INDEX_FILE = RESOURCE_DIR / "dist" / "index.html"
 ASSETS_DIR = RESOURCE_DIR / "dist" / "assets"
 DEFAULT_PORT = 18765
 DEMO_MODE = False
-APP_VERSION = "0.3.17"
+APP_VERSION = "0.3.18"
 GITHUB_REPO = "Joshuayang228/quota-board"
 
 CHANGELOG = [
+    {
+        "version": "0.3.18",
+        "date": "2026-12-20",
+        "items": [
+            "重构编辑账号弹窗删除确认：单底栏原地切换（0px 高度跳动），消除双底栏按钮冲突",
+        ],
+    },
     {
         "version": "0.3.17",
         "date": "2026-12-20",

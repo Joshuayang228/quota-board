@@ -64,6 +64,7 @@
       --success: #2b806f;
       --warning: #9a6b2e;
       --danger: #b34e58;
+      --danger-on-solid: #ffffff;
       --card-bg: #fbfcfd;
       --card-border: #c7d8df;
       --dropdown-bg: #fbfcfd;
@@ -82,7 +83,7 @@
       --input-bg: #fbfcfd; --input-border: #c7d8df;
       --accent: #216f8b; --accent-emphasis: #17586f; --accent-fg: #216f8b; --accent-on-solid: #ffffff;
       --accent-subtle: color-mix(in srgb, #216f8b 12%, transparent);
-      --success: #2b806f; --warning: #9a6b2e; --danger: #b34e58;
+      --success: #2b806f; --warning: #9a6b2e; --danger: #b34e58; --danger-on-solid: #ffffff;
       --card-bg: #fbfcfd; --card-border: #c7d8df; --dropdown-bg: #fbfcfd;
       --sidebar-bg: #dfe9ee;
       --sidebar-hover: color-mix(in srgb, #182a33 7%, transparent);
@@ -99,7 +100,7 @@
       --input-bg: #222631; --input-border: #343946;
       --accent: #c6a878; --accent-emphasis: #dfc18a; --accent-fg: #c6a878; --accent-on-solid: #111318;
       --accent-subtle: color-mix(in srgb, #c6a878 12%, transparent);
-      --success: #67b58a; --warning: #d39a57; --danger: #e27d76;
+      --success: #67b58a; --warning: #d39a57; --danger: #e27d76; --danger-on-solid: #111318;
       --card-bg: #222631; --card-border: #343946; --dropdown-bg: #222631;
       --sidebar-bg: #1a1d24;
       --sidebar-hover: color-mix(in srgb, #f1eee8 7%, transparent);
@@ -116,7 +117,7 @@
       --input-bg: #fafcf9; --input-border: #cbd9cf;
       --accent: #317b66; --accent-emphasis: #256653; --accent-fg: #2b745e; --accent-on-solid: #ffffff;
       --accent-subtle: color-mix(in srgb, #317b66 12%, transparent);
-      --success: #2e8061; --warning: #a87539; --danger: #b94e48;
+      --success: #2e8061; --warning: #a87539; --danger: #b94e48; --danger-on-solid: #ffffff;
       --card-bg: #fafcf9; --card-border: #cbd9cf; --dropdown-bg: #fafcf9;
       --sidebar-bg: #e5ece6;
       --sidebar-hover: color-mix(in srgb, #24332d 7%, transparent);
@@ -133,7 +134,7 @@
       --input-bg: #382839; --input-border: #50384f;
       --accent: #c26b8e; --accent-emphasis: #dc7fa4; --accent-fg: #d67c9e; --accent-on-solid: #ffffff;
       --accent-subtle: color-mix(in srgb, #c26b8e 12%, transparent);
-      --success: #79b89d; --warning: #d3a163; --danger: #e4888d;
+      --success: #79b89d; --warning: #d3a163; --danger: #e4888d; --danger-on-solid: #201922;
       --card-bg: #382839; --card-border: #50384f; --dropdown-bg: #382839;
       --sidebar-bg: #2b2130;
       --sidebar-hover: color-mix(in srgb, #f4edf4 7%, transparent);
@@ -606,6 +607,24 @@
       background: color-mix(in srgb, var(--danger) 8%, transparent);
     }
     .action-btn.tone-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 15%, transparent); }
+    .action-btn.variant-plain.tone-danger {
+      background: transparent;
+      border-color: transparent;
+      color: var(--danger);
+    }
+    .action-btn.variant-plain.tone-danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--danger) 10%, transparent);
+      color: var(--danger);
+    }
+    .action-btn.variant-solid.tone-danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: var(--danger-on-solid);
+    }
+    .action-btn.variant-solid.tone-danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--danger) 86%, var(--text-primary));
+      border-color: color-mix(in srgb, var(--danger) 86%, var(--text-primary));
+    }
     .action-btn.size-sm { font-size: var(--type-caption); padding: 4px 9px; }
 
     /* 顶部极细同步进度条（2px） */
@@ -1318,22 +1337,22 @@
     }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-    .confirm-inline {
-      display: none;
+    .modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .modal-footer-swap { display: block; margin-top: 18px; }
+    .modal-footer-row {
+      display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: var(--radius-md);
-      background: color-mix(in srgb, var(--danger) 8%, transparent);
-      border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
-      margin-top: 12px;
+      justify-content: flex-end;
+      gap: 8px;
+      min-height: 36px;
+    }
+    .modal-footer-row[hidden] { display: none; }
+    .confirm-inline-prompt {
+      margin-right: auto;
       font-size: var(--type-caption);
+      font-weight: 500;
       color: var(--danger);
     }
-    .confirm-inline.open { display: flex; }
-
-    .modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
     .toast {
       position: fixed;
@@ -1641,18 +1660,17 @@
         </div>
       </div>
 
-      <div class="confirm-inline" id="deleteConfirmBar">
-        <span>确认删除这条本地账号记录？</span>
-        <div style="display:flex;gap:6px">
-          <button class="action-btn variant-plain size-sm" type="button" onclick="toggleDeleteConfirm(false)">取消</button>
-          <button class="action-btn tone-danger size-sm" type="button" onclick="confirmDeleteAccount()">确认删除</button>
+      <div class="modal-footer modal-footer-swap" id="accountModalFooter">
+        <div class="modal-footer-row" id="accountFooterEdit">
+          <button class="action-btn variant-plain tone-danger" id="btnDeleteAccount" style="margin-right:auto;margin-left:-8px" type="button" onclick="toggleDeleteConfirm(true)">删除账号</button>
+          <button class="action-btn variant-plain" type="button" onclick="closeModal('accountModal')">取消</button>
+          <button class="action-btn variant-solid" type="button" onclick="saveAccountModal()">保存</button>
         </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="action-btn tone-danger" id="btnDeleteAccount" style="margin-right:auto" type="button" onclick="toggleDeleteConfirm(true)">删除该账号</button>
-        <button class="action-btn variant-plain" type="button" onclick="closeModal('accountModal')">取消</button>
-        <button class="action-btn variant-solid" type="button" onclick="saveAccountModal()">保存</button>
+        <div class="modal-footer-row" id="accountFooterConfirm" hidden>
+          <span class="confirm-inline-prompt">确认删除这条本地记录？</span>
+          <button class="action-btn variant-plain" type="button" onclick="toggleDeleteConfirm(false)">取消</button>
+          <button class="action-btn variant-solid tone-danger" id="btnConfirmDelete" type="button" onclick="confirmDeleteAccount()">确认删除</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1694,7 +1712,7 @@
     });
 
     let state = { version: 1, updatedAt: Date.now(), accounts: [], codexAccounts: [] };
-    let appInfo = { version: "0.3.17", changelog: [] };
+    let appInfo = { version: "0.3.18", changelog: [] };
     let latestUpdateInfo = null;
     let isUpdatingApp = false;
     let updateProgressUnlisten = null;
@@ -2929,26 +2947,39 @@
     }
 
     function toggleDeleteConfirm(show) {
-      document.getElementById("deleteConfirmBar").classList.toggle("open", !!show);
+      const editRow = document.getElementById("accountFooterEdit");
+      const confirmRow = document.getElementById("accountFooterConfirm");
+      if (editRow) editRow.hidden = !!show;
+      if (confirmRow) confirmRow.hidden = !show;
     }
 
+    let isDeletingAccount = false;
+
     async function confirmDeleteAccount() {
-      if (!editingAccountId) return;
-      if (editingScope === "codex") {
-        try {
-          await callApi("delete_codex", { id: editingAccountId }, "/api/codex-delete", "POST", { id: editingAccountId });
-          state.codexAccounts = state.codexAccounts.filter((a) => a.id !== editingAccountId);
-          closeModal("accountModal");
-          render();
-          showToast("已删除该 Codex 账号记录");
-        } catch (_) {
-          showToast("删除失败");
+      if (!editingAccountId || isDeletingAccount) return;
+      isDeletingAccount = true;
+      const btn = document.getElementById("btnConfirmDelete");
+      if (btn) { btn.disabled = true; btn.textContent = "删除中..."; }
+      try {
+        if (editingScope === "codex") {
+          try {
+            await callApi("delete_codex", { id: editingAccountId }, "/api/codex-delete", "POST", { id: editingAccountId });
+            state.codexAccounts = state.codexAccounts.filter((a) => a.id !== editingAccountId);
+            closeModal("accountModal");
+            render();
+            showToast("已删除该 Codex 账号记录");
+          } catch (_) {
+            showToast("删除失败");
+          }
+          return;
         }
-        return;
+        state.accounts = state.accounts.filter((a) => a.id !== editingAccountId);
+        closeModal("accountModal");
+        await persistState("已删除该账号记录");
+      } finally {
+        isDeletingAccount = false;
+        if (btn) { btn.disabled = false; btn.textContent = "确认删除"; }
       }
-      state.accounts = state.accounts.filter((a) => a.id !== editingAccountId);
-      closeModal("accountModal");
-      persistState("已删除该账号记录");
     }
 
     function saveAccountModal() {

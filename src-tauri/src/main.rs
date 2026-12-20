@@ -1197,6 +1197,13 @@ fn get_app_info() -> Value {
         "releasesUrl": format!("https://github.com/{GITHUB_REPO}/releases"),
         "changelog": [
             {
+                "version": "0.3.18",
+                "date": "2026-12-20",
+                "items": [
+                    "重构编辑账号弹窗的删除二次确认：改为单底栏原地切换（0px 高度跳动），消除双底栏重复取消/删除按钮，并补齐亮暗主题实心危险按钮对比度与防重复提交锁"
+                ]
+            },
+            {
                 "version": "0.3.17",
                 "date": "2026-12-20",
                 "items": [
